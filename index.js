@@ -612,10 +612,46 @@ async function startBlackBeast() {
 
         try {
 
-          if (
-            !message?.message
-          ) {
+          /* REACT TO EVERY MESSAGE */
 
+if (
+  !message.key.fromMe &&
+  message.key.remoteJid !== "status@broadcast"
+) {
+
+  await sock.sendMessage(
+    message.key.remoteJid,
+    {
+      react: {
+        text: "⏳",
+        key: message.key
+      }
+    }
+  ).catch(
+    () => {}
+  );
+
+
+  setTimeout(
+    () => {
+
+      sock.sendMessage(
+        message.key.remoteJid,
+        {
+          react: {
+            text: "❤️",
+            key: message.key
+          }
+        }
+      ).catch(
+        () => {}
+      );
+
+    },
+    1200
+  );
+
+}
             continue;
           }
 
