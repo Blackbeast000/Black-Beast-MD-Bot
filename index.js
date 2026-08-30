@@ -33,46 +33,33 @@ import {
 } from "./lib/status.js";
 
 
-let reconnecting =
-  false;
+let reconnecting = false;
 
 
-const MESSAGE_REACTIONS = [
-  "❤️",
-  "🔥",
-  "😂",
-  "😍",
-  "👏",
-  "✨"
-];
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   BASIC HELPERS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
+function sleep(ms) {
 
-function randomReaction() {
-
-  return MESSAGE_REACTIONS[
-    Math.floor(
-      Math.random() *
-      MESSAGE_REACTIONS.length
-    )
-  ];
+  return new Promise(
+    resolve =>
+      setTimeout(resolve, ms)
+  );
 }
 
 
-async function backgroundFeatures(
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   REACT TO EVERY NORMAL MESSAGE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+
+async function reactToMessage(
   sock,
   message
 ) {
 
-  if (
-    message.key.fromMe
-  ) {
-
-    return;
-  }
-
-
   const jid =
-    message.key.remoteJid;
+    message.key?.remoteJid;
 
 
   if (!jid) {
@@ -82,7 +69,105 @@ async function backgroundFeatures(
 
 
   if (
-    settings.autoRead
+    jid === "status@broadcast"
+  ) {
+
+    return;
+  }
+
+
+  /*
+    Don't react to reaction events,
+    protocol events, etc.
+    This prevents reaction loops.
+  */
+
+  const msg =
+    message.message || {};
+
+
+  if (
+    msg.reactionMessage ||
+    msg.protocolMessage ||
+    msg.senderKeyDistributionMessage
+  ) {
+
+    return;
+  }
+
+
+  /*
+    LOADING REACTION
+  */
+
+  await sock.sendMessage(
+    jid,
+    {
+      react: {
+        text: "⏳",
+        key: message.key
+      }
+    }
+  ).catch(
+    () => {}
+  );
+
+
+  await sleep(1200);
+
+
+  /*
+    FINISHED REACTION
+  */
+
+  await sock.sendMessage(
+    jid,
+    {
+      react: {
+        text: "❤️",
+        key: message.key
+      }
+    }
+  ).catch(
+    () => {}
+  );
+}
+
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   BACKGROUND FEATURES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+
+async function backgroundFeatures(
+  sock,
+  message
+) {
+
+  const jid =
+    message.key?.remoteJid;
+
+
+  if (!jid) {
+
+    return;
+  }
+
+
+  if (
+    jid === "status@broadcast"
+  ) {
+
+    return;
+  }
+
+
+  /*
+    Auto-read messages from others.
+  */
+
+  if (
+    settings.autoRead &&
+    !message.key.fromMe
   ) {
 
     await sock.readMessages(
@@ -93,8 +178,13 @@ async function backgroundFeatures(
   }
 
 
+  /*
+    Auto recording presence
+  */
+
   if (
-    settings.autoRecording
+    settings.autoRecording &&
+    !message.key.fromMe
   ) {
 
     await sock.sendPresenceUpdate(
@@ -121,8 +211,13 @@ async function backgroundFeatures(
 
 
   } else if (
-    settings.autoTyping
+    settings.autoTyping &&
+    !message.key.fromMe
   ) {
+
+    /*
+      Auto typing presence
+    */
 
     await sock.sendPresenceUpdate(
       "composing",
@@ -148,31 +243,12 @@ async function backgroundFeatures(
 
   }
 
-
-  if (
-    settings.autoReactMsg
-  ) {
-
-    await sock.sendMessage(
-      jid,
-
-      {
-        react: {
-
-          text:
-            randomReaction(),
-
-          key:
-            message.key
-        }
-      }
-
-    ).catch(
-      () => {}
-    );
-  }
 }
 
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   GROUP PERMISSIONS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
 async function getGroupPermissions(
   sock,
@@ -226,8 +302,7 @@ async function getGroupPermissions(
 
     const bot =
       normalizeNumber(
-        sock.user?.id ||
-        ""
+        sock.user?.id || ""
       );
 
 
@@ -269,6 +344,7 @@ async function getGroupPermissions(
 
     }
 
+
   } catch (error) {
 
     console.log(
@@ -283,6 +359,10 @@ async function getGroupPermissions(
   return result;
 }
 
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   COMMAND HANDLER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
 async function handleCommand(
   sock,
@@ -358,6 +438,14 @@ async function handleCommand(
     );
 
 
+  /*
+    Unknown dot command.
+
+    It still gets the normal
+    ⏳ → ❤️ reaction,
+    but nothing else happens.
+  */
+
   if (!command) {
 
     return;
@@ -368,15 +456,22 @@ async function handleCommand(
     isOwner(message);
 
 
+  /*
+    PRIVATE MODE
+  */
+
   if (
-    settings.mode ===
-      "private" &&
+    settings.mode === "private" &&
     !owner
   ) {
 
     return;
   }
 
+
+  /*
+    OWNER ONLY
+  */
 
   if (
     command.ownerOnly &&
@@ -390,6 +485,10 @@ async function handleCommand(
     );
   }
 
+
+  /*
+    GROUP ONLY
+  */
 
   if (
     command.groupOnly &&
@@ -435,6 +534,10 @@ async function handleCommand(
   }
 
 
+  /*
+    ADMIN ONLY
+  */
+
   if (
     command.adminOnly &&
     !permissions.senderAdmin &&
@@ -448,6 +551,10 @@ async function handleCommand(
     );
   }
 
+
+  /*
+    BOT MUST BE ADMIN
+  */
 
   if (
     command.botAdminOnly &&
@@ -502,6 +609,7 @@ async function handleCommand(
 
     });
 
+
   } catch (error) {
 
     console.log(
@@ -514,7 +622,10 @@ async function handleCommand(
       sock,
       message,
 
-      `⚠️ Command failed:\n${error?.message || "Unknown error"}`
+      `⚠️ Command failed:\n${
+        error?.message ||
+        "Unknown error"
+      }`
     ).catch(
       () => {}
     );
@@ -523,6 +634,10 @@ async function handleCommand(
 
 }
 
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   START BLACK BEAST
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
 async function startBlackBeast() {
 
@@ -539,6 +654,7 @@ async function startBlackBeast() {
   console.log(
     "━━━━━━━━━━━━━━━━━━━━━━━━━━"
   );
+  console.log("");
 
 
   const {
@@ -547,6 +663,10 @@ async function startBlackBeast() {
   } =
     await createClient();
 
+
+  /*
+    PAIRING
+  */
 
   if (
     !state.creds.registered &&
@@ -564,16 +684,20 @@ async function startBlackBeast() {
             );
 
 
+          console.log("");
           console.log(
-            "🔐 PAIRING CODE:",
-            code
+            "🔐 PAIRING CODE:"
           );
+          console.log(code);
+          console.log("");
+
 
         } catch (error) {
 
           console.log(
             "❌ Pairing error:",
-            error?.message
+            error?.message ||
+            error
           );
 
         }
@@ -581,8 +705,13 @@ async function startBlackBeast() {
       },
       4000
     );
+
   }
 
+
+  /* ━━━━━━━━━━━━━━━━━━━━━━━━━
+     MESSAGE EVENTS
+  ━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
   sock.ev.on(
     "messages.upsert",
@@ -612,49 +741,21 @@ async function startBlackBeast() {
 
         try {
 
-          /* REACT TO EVERY MESSAGE */
+          /*
+            Skip empty events
+          */
 
-if (
-  !message.key.fromMe &&
-  message.key.remoteJid !== "status@broadcast"
-) {
+          if (
+            !message?.message
+          ) {
 
-  await sock.sendMessage(
-    message.key.remoteJid,
-    {
-      react: {
-        text: "⏳",
-        key: message.key
-      }
-    }
-  ).catch(
-    () => {}
-  );
-
-
-  setTimeout(
-    () => {
-
-      sock.sendMessage(
-        message.key.remoteJid,
-        {
-          react: {
-            text: "❤️",
-            key: message.key
-          }
-        }
-      ).catch(
-        () => {}
-      );
-
-    },
-    1200
-  );
-
-}
             continue;
           }
 
+
+          /*
+            STATUS
+          */
 
           if (
             message.key.remoteJid ===
@@ -670,16 +771,38 @@ if (
           }
 
 
+          /*
+            REACT TO EVERY NORMAL MESSAGE
+
+            This includes messages
+            you send yourself.
+          */
+
+          await reactToMessage(
+            sock,
+            message
+          );
+
+
+          /*
+            AUTO READ / TYPING ETC.
+          */
+
           await backgroundFeatures(
             sock,
             message
           );
 
 
+          /*
+            COMMANDS
+          */
+
           await handleCommand(
             sock,
             message
           );
+
 
         } catch (error) {
 
@@ -696,6 +819,10 @@ if (
     }
   );
 
+
+  /* ━━━━━━━━━━━━━━━━━━━━━━━━━
+     CONNECTION EVENTS
+  ━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
   sock.ev.on(
     "connection.update",
@@ -717,7 +844,8 @@ if (
 
 
       if (
-        connection === "open"
+        connection ===
+        "open"
       ) {
 
         reconnecting =
@@ -732,13 +860,24 @@ if (
           `🌐 Mode: ${settings.mode}`
         );
         console.log(
-          `🔑 Prefix: ${settings.prefix}`
+          `🔑 Prefix: ${
+            settings.prefix ||
+            config.PREFIX
+          }`
         );
         console.log(
-          `👁️ Status View: ${settings.autoViewStatus ? "ON" : "OFF"}`
+          `👁️ Status View: ${
+            settings.autoViewStatus
+              ? "ON"
+              : "OFF"
+          }`
         );
         console.log(
-          `💖 Status React: ${settings.autoReactStatus ? "ON" : "OFF"}`
+          `💖 Status React: ${
+            settings.autoReactStatus
+              ? "ON"
+              : "OFF"
+          }`
         );
         console.log("");
 
@@ -757,7 +896,10 @@ if (
 
 
         console.log(
-          `⚠️ Connection closed: ${statusCode || "unknown"}`
+          `⚠️ Connection closed: ${
+            statusCode ||
+            "unknown"
+          }`
         );
 
 
@@ -780,6 +922,11 @@ if (
             true;
 
 
+          console.log(
+            "🔄 Reconnecting in 5 seconds..."
+          );
+
+
           setTimeout(
             async () => {
 
@@ -787,10 +934,18 @@ if (
                 false;
 
 
-              await startBlackBeast()
-                .catch(
-                  console.error
+              try {
+
+                await startBlackBeast();
+
+              } catch (error) {
+
+                console.log(
+                  "❌ Reconnect error:",
+                  error
                 );
+
+              }
 
             },
             5000
@@ -806,25 +961,41 @@ if (
 }
 
 
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   PROCESS PROTECTION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+
 process.on(
   "uncaughtException",
-  error =>
+
+  error => {
+
     console.log(
       "❌ Uncaught:",
       error
-    )
+    );
+
+  }
 );
 
 
 process.on(
   "unhandledRejection",
-  error =>
+
+  error => {
+
     console.log(
       "❌ Rejection:",
       error
-    )
+    );
+
+  }
 );
 
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   BOOT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
 async function boot() {
 
