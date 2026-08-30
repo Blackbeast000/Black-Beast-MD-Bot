@@ -1,0 +1,52 @@
+import {
+  registerCommand
+} from "../../lib/command.js";
+
+import {
+  reply
+} from "../../lib/message.js";
+
+import {
+  config
+} from "../../config.js";
+
+import {
+  settings
+} from "../../lib/database.js";
+
+
+registerCommand(
+  {
+    name: "alive",
+    category: "general",
+    description: "Check whether bot is online"
+  },
+
+  async ({
+    sock,
+    message
+  }) => {
+
+    const text =
+`🪼 *${config.BOT_NAME}*
+
+✅ Bot Online
+⚡ Version: ${config.VERSION}
+🌐 Mode: ${settings.mode}
+
+👁️ Auto Status View:
+${settings.autoViewStatus ? "ON ✅" : "OFF ❌"}
+
+💖 Auto Status React:
+${settings.autoReactStatus ? "ON ✅" : "OFF ❌"}
+
+🎭 Status Emoji:
+${settings.statusEmoji}`;
+
+    await reply(
+      sock,
+      message,
+      text
+    );
+  }
+);
