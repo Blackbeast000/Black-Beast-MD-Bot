@@ -33,12 +33,146 @@ import {
 } from "./lib/status.js";
 
 
-let reconnecting = false;
+let reconnecting =
+  false;
 
 
-/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   GROUP PERMISSIONS
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+const MESSAGE_REACTIONS = [
+  "❤️",
+  "🔥",
+  "😂",
+  "😍",
+  "👏",
+  "✨"
+];
+
+
+function randomReaction() {
+
+  return MESSAGE_REACTIONS[
+    Math.floor(
+      Math.random() *
+      MESSAGE_REACTIONS.length
+    )
+  ];
+}
+
+
+async function backgroundFeatures(
+  sock,
+  message
+) {
+
+  if (
+    message.key.fromMe
+  ) {
+
+    return;
+  }
+
+
+  const jid =
+    message.key.remoteJid;
+
+
+  if (!jid) {
+
+    return;
+  }
+
+
+  if (
+    settings.autoRead
+  ) {
+
+    await sock.readMessages(
+      [message.key]
+    ).catch(
+      () => {}
+    );
+  }
+
+
+  if (
+    settings.autoRecording
+  ) {
+
+    await sock.sendPresenceUpdate(
+      "recording",
+      jid
+    ).catch(
+      () => {}
+    );
+
+
+    setTimeout(
+      () => {
+
+        sock.sendPresenceUpdate(
+          "paused",
+          jid
+        ).catch(
+          () => {}
+        );
+
+      },
+      1500
+    );
+
+
+  } else if (
+    settings.autoTyping
+  ) {
+
+    await sock.sendPresenceUpdate(
+      "composing",
+      jid
+    ).catch(
+      () => {}
+    );
+
+
+    setTimeout(
+      () => {
+
+        sock.sendPresenceUpdate(
+          "paused",
+          jid
+        ).catch(
+          () => {}
+        );
+
+      },
+      1500
+    );
+
+  }
+
+
+  if (
+    settings.autoReactMsg
+  ) {
+
+    await sock.sendMessage(
+      jid,
+
+      {
+        react: {
+
+          text:
+            randomReaction(),
+
+          key:
+            message.key
+        }
+      }
+
+    ).catch(
+      () => {}
+    );
+  }
+}
+
 
 async function getGroupPermissions(
   sock,
@@ -92,7 +226,8 @@ async function getGroupPermissions(
 
     const bot =
       normalizeNumber(
-        sock.user?.id || ""
+        sock.user?.id ||
+        ""
       );
 
 
@@ -134,7 +269,6 @@ async function getGroupPermissions(
 
     }
 
-
   } catch (error) {
 
     console.log(
@@ -150,10 +284,6 @@ async function getGroupPermissions(
 }
 
 
-/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   COMMAND PROCESSOR
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-
 async function handleCommand(
   sock,
   message
@@ -163,14 +293,9 @@ async function handleCommand(
     message.key.remoteJid;
 
 
-  if (!jid) {
-    return;
-  }
-
-
   if (
-    jid ===
-    "status@broadcast"
+    !jid ||
+    jid === "status@broadcast"
   ) {
 
     return;
@@ -183,9 +308,14 @@ async function handleCommand(
     ).trim();
 
 
+  const prefix =
+    settings.prefix ||
+    config.PREFIX;
+
+
   if (
     !text.startsWith(
-      config.PREFIX
+      prefix
     )
   ) {
 
@@ -196,12 +326,13 @@ async function handleCommand(
   const body =
     text
       .slice(
-        config.PREFIX.length
+        prefix.length
       )
       .trim();
 
 
   if (!body) {
+
     return;
   }
 
@@ -212,7 +343,8 @@ async function handleCommand(
 
   const commandName =
     (
-      pieces.shift() || ""
+      pieces.shift() ||
+      ""
     ).toLowerCase();
 
 
@@ -236,8 +368,6 @@ async function handleCommand(
     isOwner(message);
 
 
-  /* PRIVATE MODE */
-
   if (
     settings.mode ===
       "private" &&
@@ -248,37 +378,29 @@ async function handleCommand(
   }
 
 
-  /* OWNER COMMAND */
-
   if (
     command.ownerOnly &&
     !owner
   ) {
 
-    await reply(
+    return reply(
       sock,
       message,
       "❌ This command is for the bot owner only."
     );
-
-    return;
   }
 
-
-  /* GROUP COMMAND */
 
   if (
     command.groupOnly &&
     !isGroup(jid)
   ) {
 
-    await reply(
+    return reply(
       sock,
       message,
       "❌ This command can only be used in groups."
     );
-
-    return;
   }
 
 
@@ -295,65 +417,48 @@ async function handleCommand(
 
     metadata:
       null
+
   };
 
 
   if (
     command.adminOnly ||
-    command.botAdminOnly
+    command.botAdminOnly ||
+    command.groupOnly
   ) {
-
-    if (
-      !isGroup(jid)
-    ) {
-
-      await reply(
-        sock,
-        message,
-        "❌ This command requires a WhatsApp group."
-      );
-
-      return;
-    }
-
 
     permissions =
       await getGroupPermissions(
         sock,
         message
       );
+  }
 
 
-    if (
-      command.adminOnly &&
-      !permissions.senderAdmin &&
-      !owner
-    ) {
+  if (
+    command.adminOnly &&
+    !permissions.senderAdmin &&
+    !owner
+  ) {
 
-      await reply(
-        sock,
-        message,
-        "❌ Group admins only."
-      );
-
-      return;
-    }
+    return reply(
+      sock,
+      message,
+      "❌ Group admins only."
+    );
+  }
 
 
-    if (
-      command.botAdminOnly &&
-      !permissions.botAdmin
-    ) {
+  if (
+    command.botAdminOnly &&
+    !permissions.botAdmin
+  ) {
 
-      await reply(
-        sock,
-        message,
-        "❌ Make Black Beast an admin first."
-      );
-
-      return;
-    }
-
+    return reply(
+      sock,
+      message,
+      "❌ Make Black Beast an admin first."
+    );
   }
 
 
@@ -397,7 +502,6 @@ async function handleCommand(
 
     });
 
-
   } catch (error) {
 
     console.log(
@@ -410,7 +514,7 @@ async function handleCommand(
       sock,
       message,
 
-      "⚠️ Something went wrong while running that command."
+      `⚠️ Command failed:\n${error?.message || "Unknown error"}`
     ).catch(
       () => {}
     );
@@ -419,10 +523,6 @@ async function handleCommand(
 
 }
 
-
-/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   WHATSAPP START
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
 async function startBlackBeast() {
 
@@ -439,7 +539,6 @@ async function startBlackBeast() {
   console.log(
     "━━━━━━━━━━━━━━━━━━━━━━━━━━"
   );
-  console.log("");
 
 
   const {
@@ -449,76 +548,57 @@ async function startBlackBeast() {
     await createClient();
 
 
-  /* PAIR ONLY WHEN REQUIRED */
-
   if (
-    !state.creds.registered
+    !state.creds.registered &&
+    config.PHONE_NUMBER
   ) {
 
-    if (
-      !config.PHONE_NUMBER
-    ) {
+    setTimeout(
+      async () => {
 
-      console.log(
-        "❌ PHONE_NUMBER is missing."
-      );
+        try {
 
-
-    } else {
-
-      setTimeout(
-        async () => {
-
-          try {
-
-            const code =
-              await sock
-                .requestPairingCode(
-                  config.PHONE_NUMBER
-                );
-
-
-            console.log("");
-            console.log(
-              "🔐 WHATSAPP PAIRING CODE"
-            );
-            console.log(code);
-            console.log("");
-
-
-          } catch (error) {
-
-            console.log(
-              "❌ Pairing error:",
-              error?.message ||
-              error
+          const code =
+            await sock.requestPairingCode(
+              config.PHONE_NUMBER
             );
 
-          }
 
-        },
-        4000
-      );
+          console.log(
+            "🔐 PAIRING CODE:",
+            code
+          );
 
-    }
+        } catch (error) {
 
+          console.log(
+            "❌ Pairing error:",
+            error?.message
+          );
+
+        }
+
+      },
+      4000
+    );
   }
 
-
-  /* ━━━━━━━━━━━━━━━━━━━━━━━━━
-     MESSAGE EVENTS
-  ━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
   sock.ev.on(
     "messages.upsert",
 
-    async ({
-      messages,
-      type
-    }) => {
+    async event => {
 
       if (
-        type !== "notify"
+        event.requestId
+      ) {
+
+        return;
+      }
+
+
+      if (
+        event.type !== "notify"
       ) {
 
         return;
@@ -527,7 +607,7 @@ async function startBlackBeast() {
 
       for (
         const message
-        of messages
+        of event.messages
       ) {
 
         try {
@@ -540,11 +620,8 @@ async function startBlackBeast() {
           }
 
 
-          /* STATUS */
-
           if (
-            message.key
-              .remoteJid ===
+            message.key.remoteJid ===
             "status@broadcast"
           ) {
 
@@ -557,13 +634,16 @@ async function startBlackBeast() {
           }
 
 
-          /* NORMAL COMMAND */
+          await backgroundFeatures(
+            sock,
+            message
+          );
+
 
           await handleCommand(
             sock,
             message
           );
-
 
         } catch (error) {
 
@@ -581,23 +661,13 @@ async function startBlackBeast() {
   );
 
 
-  /* ━━━━━━━━━━━━━━━━━━━━━━━━━
-     CONNECTION EVENTS
-  ━━━━━━━━━━━━━━━━━━━━━━━━━ */
-
   sock.ev.on(
     "connection.update",
 
-    async update => {
-
-      const {
-
-        connection,
-
-        lastDisconnect
-
-      } = update;
-
+    async ({
+      connection,
+      lastDisconnect
+    }) => {
 
       if (
         connection ===
@@ -605,15 +675,13 @@ async function startBlackBeast() {
       ) {
 
         console.log(
-          "🔄 Connecting to WhatsApp..."
+          "🔄 Connecting..."
         );
-
       }
 
 
       if (
-        connection ===
-        "open"
+        connection === "open"
       ) {
 
         reconnecting =
@@ -624,41 +692,25 @@ async function startBlackBeast() {
         console.log(
           "✅ BLACK BEAST MD CONNECTED"
         );
-
         console.log(
           `🌐 Mode: ${settings.mode}`
         );
-
         console.log(
-          `👁️ Status View: ${
-            settings.autoViewStatus
-              ? "ON"
-              : "OFF"
-          }`
+          `🔑 Prefix: ${settings.prefix}`
         );
-
         console.log(
-          `💖 Status React: ${
-            settings.autoReactStatus
-              ? "ON"
-              : "OFF"
-          }`
+          `👁️ Status View: ${settings.autoViewStatus ? "ON" : "OFF"}`
         );
-
         console.log(
-          `🎭 Emoji: ${
-            settings.statusEmoji
-          }`
+          `💖 Status React: ${settings.autoReactStatus ? "ON" : "OFF"}`
         );
-
         console.log("");
 
       }
 
 
       if (
-        connection ===
-        "close"
+        connection === "close"
       ) {
 
         const statusCode =
@@ -669,10 +721,7 @@ async function startBlackBeast() {
 
 
         console.log(
-          `⚠️ Connection closed: ${
-            statusCode ||
-            "unknown"
-          }`
+          `⚠️ Connection closed: ${statusCode || "unknown"}`
         );
 
 
@@ -682,11 +731,7 @@ async function startBlackBeast() {
         ) {
 
           console.log(
-            "❌ WhatsApp session has been logged out."
-          );
-
-          console.log(
-            "Pair the bot again."
+            "❌ Session logged out."
           );
 
           return;
@@ -699,11 +744,6 @@ async function startBlackBeast() {
             true;
 
 
-          console.log(
-            "🔄 Reconnecting in 5 seconds..."
-          );
-
-
           setTimeout(
             async () => {
 
@@ -711,18 +751,10 @@ async function startBlackBeast() {
                 false;
 
 
-              try {
-
-                await startBlackBeast();
-
-              } catch (error) {
-
-                console.log(
-                  "❌ Reconnect error:",
-                  error
+              await startBlackBeast()
+                .catch(
+                  console.error
                 );
-
-              }
 
             },
             5000
@@ -738,43 +770,37 @@ async function startBlackBeast() {
 }
 
 
-/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   PROCESS PROTECTION
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-
 process.on(
   "uncaughtException",
-
-  error => {
-
+  error =>
     console.log(
-      "❌ Uncaught Exception:",
+      "❌ Uncaught:",
       error
-    );
-
-  }
+    )
 );
 
 
 process.on(
   "unhandledRejection",
-
-  error => {
-
+  error =>
     console.log(
-      "❌ Unhandled Rejection:",
+      "❌ Rejection:",
       error
-    );
-
-  }
+    )
 );
 
 
-/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   BOOT BLACK BEAST
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-
 async function boot() {
+
+  config.PREFIX =
+    settings.prefix ||
+    config.PREFIX;
+
+
+  config.BOT_NAME =
+    settings.botName ||
+    config.BOT_NAME;
+
 
   console.log(
     "🧩 Loading Black Beast plugins..."
@@ -789,15 +815,14 @@ async function boot() {
 }
 
 
-boot()
-  .catch(
-    error => {
+boot().catch(
+  error => {
 
-      console.error(
-        "❌ BLACK BEAST STARTUP FAILED:",
-        error
-      );
+    console.error(
+      "❌ BLACK BEAST STARTUP FAILED:",
+      error
+    );
 
-      process.exit(1);
-    }
-  );
+    process.exit(1);
+  }
+);
