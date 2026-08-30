@@ -37,100 +37,42 @@ let reconnecting = false;
 
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   BASIC HELPERS
+   SAFE POSITIVE REACTIONS
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
-function sleep(ms) {
-
-  return new Promise(
-    resolve =>
-      setTimeout(resolve, ms)
-  );
-}
-
-
-/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   REACT TO EVERY NORMAL MESSAGE
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-
-async function reactToMessage(
-  sock,
-  message
-) {
-
-  const jid =
-    message.key?.remoteJid;
-
-
-  if (!jid) {
-
-    return;
-  }
+const MESSAGE_REACTIONS = [
+  "❤️",
+  "🩷",
+  "💖",
+  "💕",
+  "🥰",
+  "😍",
+  "😊",
+  "☺️",
+  "🫶",
+  "👏",
+  "🙌",
+  "👍",
+  "👌",
+  "✨",
+  "⭐",
+  "🌟",
+  "💯",
+  "👑",
+  "💎",
+  "🪼",
+  "🦋"
+];
 
 
-  if (
-    jid === "status@broadcast"
-  ) {
+function randomReaction() {
 
-    return;
-  }
-
-
-  /*
-    Don't react to reaction events,
-    protocol events, etc.
-    This prevents reaction loops.
-  */
-
-  const msg =
-    message.message || {};
-
-
-  if (
-    msg.reactionMessage ||
-    msg.protocolMessage ||
-    msg.senderKeyDistributionMessage
-  ) {
-
-    return;
-  }
-
-
-  /*
-    LOADING REACTION
-  */
-
-  await sock.sendMessage(
-    jid,
-    {
-      react: {
-        text: "⏳",
-        key: message.key
-      }
-    }
-  ).catch(
-    () => {}
-  );
-
-
-  await sleep(1200);
-
-
-  /*
-    FINISHED REACTION
-  */
-
-  await sock.sendMessage(
-    jid,
-    {
-      react: {
-        text: "❤️",
-        key: message.key
-      }
-    }
-  ).catch(
-    () => {}
-  );
+  return MESSAGE_REACTIONS[
+    Math.floor(
+      Math.random() *
+      MESSAGE_REACTIONS.length
+    )
+  ];
 }
 
 
@@ -161,8 +103,27 @@ async function backgroundFeatures(
   }
 
 
+  const msg =
+    message.message || {};
+
+
   /*
-    Auto-read messages from others.
+    Ignore reaction/protocol events
+    so the bot doesn't create loops.
+  */
+
+  if (
+    msg.reactionMessage ||
+    msg.protocolMessage ||
+    msg.senderKeyDistributionMessage
+  ) {
+
+    return;
+  }
+
+
+  /*
+    AUTO READ
   */
 
   if (
@@ -179,7 +140,7 @@ async function backgroundFeatures(
 
 
   /*
-    Auto recording presence
+    AUTO RECORDING
   */
 
   if (
@@ -216,7 +177,7 @@ async function backgroundFeatures(
   ) {
 
     /*
-      Auto typing presence
+      AUTO TYPING
     */
 
     await sock.sendPresenceUpdate(
@@ -239,6 +200,37 @@ async function backgroundFeatures(
 
       },
       1500
+    );
+
+  }
+
+
+  /*
+    AUTO REACT TO NORMAL MESSAGES
+
+    Controlled by:
+    .autoreactmsg on
+    .autoreactmsg off
+  */
+
+  if (
+    settings.autoReactMsg
+  ) {
+
+    await sock.sendMessage(
+      jid,
+      {
+        react: {
+
+          text:
+            randomReaction(),
+
+          key:
+            message.key
+        }
+      }
+    ).catch(
+      () => {}
     );
 
   }
@@ -437,14 +429,6 @@ async function handleCommand(
       commandName
     );
 
-
-  /*
-    Unknown dot command.
-
-    It still gets the normal
-    ⏳ → ❤️ reaction,
-    but nothing else happens.
-  */
 
   if (!command) {
 
@@ -742,7 +726,7 @@ async function startBlackBeast() {
         try {
 
           /*
-            Skip empty events
+            SKIP EMPTY EVENTS
           */
 
           if (
@@ -772,20 +756,7 @@ async function startBlackBeast() {
 
 
           /*
-            REACT TO EVERY NORMAL MESSAGE
-
-            This includes messages
-            you send yourself.
-          */
-
-          await reactToMessage(
-            sock,
-            message
-          );
-
-
-          /*
-            AUTO READ / TYPING ETC.
+            BACKGROUND FEATURES
           */
 
           await backgroundFeatures(
@@ -844,8 +815,7 @@ async function startBlackBeast() {
 
 
       if (
-        connection ===
-        "open"
+        connection === "open"
       ) {
 
         reconnecting =
@@ -875,6 +845,13 @@ async function startBlackBeast() {
         console.log(
           `💖 Status React: ${
             settings.autoReactStatus
+              ? "ON"
+              : "OFF"
+          }`
+        );
+        console.log(
+          `💬 Message React: ${
+            settings.autoReactMsg
               ? "ON"
               : "OFF"
           }`
