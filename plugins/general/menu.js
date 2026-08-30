@@ -1,4 +1,13 @@
 import {
+  existsSync,
+  readFileSync
+} from "fs";
+
+import {
+  join
+} from "path";
+
+import {
   registerCommand,
   getCommands
 } from "../../lib/command.js";
@@ -11,13 +20,48 @@ import {
   config
 } from "../../config.js";
 
+import {
+  settings
+} from "../../lib/database.js";
+
+
+const MENU_IMAGE =
+  join(
+    process.cwd(),
+    "assets",
+    "menu.jpg"
+  );
+
+
+function formatRuntime(
+  seconds
+) {
+
+  const hours =
+    Math.floor(
+      seconds / 3600
+    );
+
+  const minutes =
+    Math.floor(
+      (seconds % 3600) / 60
+    );
+
+  const secs =
+    Math.floor(
+      seconds % 60
+    );
+
+  return `${hours}h ${minutes}m ${secs}s`;
+}
+
 
 registerCommand(
   {
     name: "menu",
     aliases: ["help"],
     category: "general",
-    description: "Show all commands"
+    description: "Show Black Beast commands"
   },
 
   async ({
@@ -41,7 +85,9 @@ registerCommand(
         "general";
 
 
-      if (!categories[category]) {
+      if (
+        !categories[category]
+      ) {
 
         categories[category] = [];
       }
@@ -52,46 +98,183 @@ registerCommand(
     }
 
 
-    let text =
-`╭━━〔 🪼 *${config.BOT_NAME}* 〕━━╮
+    const prefix =
+      settings.prefix ||
+      config.PREFIX;
 
-⚡ Version: ${config.VERSION}
-🔑 Prefix: ${config.PREFIX}
+
+    let menu =
+`╭━━━〔 🪼 *${config.BOT_NAME}* 〕━━━╮
+│
+│ 👑 BLACK BEAST MD
+│ ⚡ Version: ${config.VERSION}
+│ 🌐 Mode: ${settings.mode}
+│ 🔑 Prefix: ${prefix}
+│ 🧩 Commands: ${commands.length}
+│ ⏱️ Runtime: ${formatRuntime(process.uptime())}
+│
+╰━━━━━━━━━━━━━━━━━━━━╯
 `;
 
+
+    const categoryOrder = [
+      "general",
+      "status",
+      "message",
+      "media",
+      "sticker",
+      "group",
+      "owner",
+      "contact",
+      "download",
+      "ai",
+      "search",
+      "tools",
+      "utility",
+      "text",
+      "fun",
+      "system"
+    ];
+
+
+    const used =
+      new Set();
+
+
+    for (
+      const category
+      of categoryOrder
+    ) {
+
+      const names =
+        categories[category];
+
+
+      if (
+        !names ||
+        !names.length
+      ) {
+
+        continue;
+      }
+
+
+      used.add(category);
+
+
+      menu +=
+`\n╭──〔 *${category.toUpperCase()}* 〕\n`;
+
+
+      for (
+        const name
+        of names.sort()
+      ) {
+
+        menu +=
+          `│ ◦ ${prefix}${name}\n`;
+      }
+
+
+      menu +=
+        `╰──────────────\n`;
+    }
+
+
+    /*
+      Any future category not listed
+      above will still appear.
+    */
 
     for (
       const [
         category,
         names
-      ] of Object.entries(
+      ]
+      of Object.entries(
         categories
       )
     ) {
 
-      text +=
-`\n━━━ ${category.toUpperCase()} ━━━\n`;
+      if (
+        used.has(category)
+      ) {
+
+        continue;
+      }
+
+
+      menu +=
+`\n╭──〔 *${category.toUpperCase()}* 〕\n`;
 
 
       for (
-        const name of names.sort()
+        const name
+        of names.sort()
       ) {
 
-        text +=
-          `${config.PREFIX}${name}\n`;
+        menu +=
+          `│ ◦ ${prefix}${name}\n`;
       }
 
+
+      menu +=
+        `╰──────────────\n`;
     }
 
 
-    text +=
-`\n╰━━━━━━━━━━━━━━━━╯`;
+    menu +=
+`\n🪼 *BLACK BEAST MD*
+⚡ Fast • Powerful • Always Ready`;
 
+
+    /*
+      MENU WITH IMAGE
+    */
+
+    if (
+      existsSync(
+        MENU_IMAGE
+      )
+    ) {
+
+      const image =
+        readFileSync(
+          MENU_IMAGE
+        );
+
+
+      await sock.sendMessage(
+        message.key.remoteJid,
+
+        {
+          image,
+
+          caption:
+            menu
+        },
+
+        {
+          quoted:
+            message
+        }
+      );
+
+
+      return;
+    }
+
+
+    /*
+      FALLBACK:
+      If menu.jpg is missing,
+      the menu still works.
+    */
 
     await reply(
       sock,
       message,
-      text
+      menu
     );
   }
 );
