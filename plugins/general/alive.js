@@ -28,9 +28,11 @@ registerCommand(
   }) => {
 
     const text =
+      Hey 👋 boss I'm alive 🦾🥹
 `🪼 *${config.BOT_NAME}*
 
-✅ Bot Online
+Boss don't forget our motivation 🧏👇
+> *Takes what pays💲even it cost your HAPPINESS*
 ⚡ Version: ${config.VERSION}
 🌐 Mode: ${settings.mode}
 
