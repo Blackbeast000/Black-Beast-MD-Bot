@@ -28,22 +28,18 @@ registerCommand(
   }) => {
 
     const text =
-      Hey 👋 boss I'm alive 🦾🥹
 `🪼 *${config.BOT_NAME}*
-
+Hey 👋 boss I'm alive 🦾🥹
 Boss don't forget our motivation 🧏👇
 > *Takes what pays💲even it cost your HAPPINESS*
 ⚡ Version: ${config.VERSION}
 🌐 Mode: ${settings.mode}
 
-👁️ Auto Status View:
-${settings.autoViewStatus ? "ON ✅" : "OFF ❌"}
+👁️ Auto Status View:${settings.autoViewStatus ? "ON ✅" : "OFF ❌"}
 
-💖 Auto Status React:
-${settings.autoReactStatus ? "ON ✅" : "OFF ❌"}
+💖 Auto Status React:${settings.autoReactStatus ? "ON ✅" : "OFF ❌"}
 
-🎭 Status Emoji:
-${settings.statusEmoji}`;
+🎭 Status Emoji:${settings.statusEmoji}`;
 
     await reply(
       sock,
