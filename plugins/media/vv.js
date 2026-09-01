@@ -11,6 +11,10 @@ import {
   unwrapMessage
 } from "../../lib/message.js";
 
+import {
+  config
+} from "../../config.js";
+
 
 function getContext(message) {
 
@@ -18,7 +22,6 @@ function getContext(message) {
     unwrapMessage(
       message.message
     );
-
 
   for (
     const value of Object.values(msg)
@@ -32,23 +35,17 @@ function getContext(message) {
 
       return value.contextInfo;
     }
-
   }
-
 
   return null;
 }
 
 
-function unwrapQuotedMessage(
-  message
-) {
+function unwrapQuotedMessage(message) {
 
   if (!message) {
-
     return null;
   }
-
 
   if (
     message.ephemeralMessage?.message
@@ -59,7 +56,6 @@ function unwrapQuotedMessage(
     );
   }
 
-
   if (
     message.viewOnceMessage?.message
   ) {
@@ -68,7 +64,6 @@ function unwrapQuotedMessage(
       message.viewOnceMessage.message
     );
   }
-
 
   if (
     message.viewOnceMessageV2?.message
@@ -79,30 +74,23 @@ function unwrapQuotedMessage(
     );
   }
 
-
   if (
     message.viewOnceMessageV2Extension?.message
   ) {
 
     return unwrapQuotedMessage(
-      message
-        .viewOnceMessageV2Extension
-        .message
+      message.viewOnceMessageV2Extension.message
     );
   }
-
 
   return message;
 }
 
 
-function buildQuotedMessage(
-  message
-) {
+function buildQuotedMessage(message) {
 
   const context =
     getContext(message);
-
 
   if (
     !context?.quotedMessage ||
@@ -112,18 +100,14 @@ function buildQuotedMessage(
     return null;
   }
 
-
   const quotedMessage =
     unwrapQuotedMessage(
       context.quotedMessage
     );
 
-
   if (!quotedMessage) {
-
     return null;
   }
-
 
   const key = {
 
@@ -135,18 +119,13 @@ function buildQuotedMessage(
 
     fromMe:
       false
-
   };
 
-
-  if (
-    context.participant
-  ) {
+  if (context.participant) {
 
     key.participant =
       context.participant;
   }
-
 
   return {
 
@@ -154,89 +133,51 @@ function buildQuotedMessage(
 
     message:
       quotedMessage
-
   };
 }
 
 
-function detectMedia(
-  message
-) {
+function detectMedia(message) {
 
-  if (
-    message.imageMessage
-  ) {
+  if (message.imageMessage) {
 
     return {
-
       type: "image",
-
-      content:
-        message.imageMessage
-
+      content: message.imageMessage
     };
   }
 
-
-  if (
-    message.videoMessage
-  ) {
+  if (message.videoMessage) {
 
     return {
-
       type: "video",
-
-      content:
-        message.videoMessage
-
+      content: message.videoMessage
     };
   }
 
-
-  if (
-    message.audioMessage
-  ) {
+  if (message.audioMessage) {
 
     return {
-
       type: "audio",
-
-      content:
-        message.audioMessage
-
+      content: message.audioMessage
     };
   }
 
-
-  if (
-    message.stickerMessage
-  ) {
+  if (message.stickerMessage) {
 
     return {
-
       type: "sticker",
-
-      content:
-        message.stickerMessage
-
+      content: message.stickerMessage
     };
   }
 
-
-  if (
-    message.documentMessage
-  ) {
+  if (message.documentMessage) {
 
     return {
-
       type: "document",
-
-      content:
-        message.documentMessage
-
+      content: message.documentMessage
     };
   }
-
 
   return null;
 }
@@ -244,23 +185,23 @@ function detectMedia(
 
 registerCommand(
   {
-    name: "vv",
-
-    aliases: [
-      "viewonce",
-      "saveonce"
-    ],
+    name: "ok",
 
     category: "media",
 
     description:
-      "Re-send quoted media available to the bot"
+      "Send quoted media directly to the bot owner"
   },
+
 
   async ({
     sock,
     message
   }) => {
+
+    /*
+     * GET THE MEDIA BEING REPLIED TO
+     */
 
     const quoted =
       buildQuotedMessage(
@@ -274,12 +215,16 @@ registerCommand(
         sock,
         message,
 
-`❌ Reply to a media message with:
+`❌ Reply to an image or media message with:
 
-.vv`
+.OK`
       );
     }
 
+
+    /*
+     * DETECT THE TYPE OF MEDIA
+     */
 
     const media =
       detectMedia(
@@ -292,10 +237,15 @@ registerCommand(
       return reply(
         sock,
         message,
+
         "❌ The quoted message does not contain accessible media."
       );
     }
 
+
+    /*
+     * DOWNLOAD THE MEDIA
+     */
 
     let buffer;
 
@@ -321,7 +271,7 @@ registerCommand(
     } catch (error) {
 
       console.log(
-        "❌ VV download error:",
+        "❌ OK download error:",
         error
       );
 
@@ -345,58 +295,111 @@ It may no longer be available to this linked WhatsApp session.`
       return reply(
         sock,
         message,
+
         "❌ Media download returned empty data."
       );
     }
 
 
-    const jid =
-      message.key.remoteJid;
+    /*
+     * GET OWNER NUMBER FROM CONFIG
+     */
 
+    const ownerNumber =
+      String(
+        config.OWNER_NUMBER || ""
+      )
+        .replace(
+          /[^0-9]/g,
+          ""
+        );
+
+
+    if (!ownerNumber) {
+
+      console.log(
+        "❌ OK error: OWNER_NUMBER is not configured."
+      );
+
+
+      return reply(
+        sock,
+        message,
+
+        "❌ Owner number is not configured."
+      );
+    }
+
+
+    /*
+     * CREATE OWNER WHATSAPP JID
+     *
+     * Example:
+     *
+     * 2348012345678
+     *
+     * becomes:
+     *
+     * 2348012345678@s.whatsapp.net
+     */
+
+    const ownerJid =
+      `${ownerNumber}@s.whatsapp.net`;
+
+
+    /*
+     * SEND MEDIA DIRECTLY TO OWNER
+     *
+     * IMPORTANT:
+     *
+     * We use ownerJid here,
+     * NOT message.key.remoteJid.
+     *
+     * Therefore the media goes to YOU,
+     * not the group/chat where .OK was used.
+     */
 
     try {
+
+      /*
+       * IMAGE
+       */
 
       if (
         media.type === "image"
       ) {
 
         await sock.sendMessage(
-          jid,
+          ownerJid,
           {
-            image:
-              buffer,
+            image: buffer,
 
             caption:
               media.content.caption ||
               ""
-          },
-          {
-            quoted:
-              message
           }
         );
 
         return;
       }
 
+
+      /*
+       * VIDEO
+       */
 
       if (
         media.type === "video"
       ) {
 
         await sock.sendMessage(
-          jid,
+          ownerJid,
           {
-            video:
-              buffer,
+            video: buffer,
 
             caption:
               media.content.caption ||
               ""
-          },
-          {
-            quoted:
-              message
           }
         );
 
@@ -404,15 +407,18 @@ It may no longer be available to this linked WhatsApp session.`
       }
 
 
+      /*
+       * AUDIO
+       */
+
       if (
         media.type === "audio"
       ) {
 
         await sock.sendMessage(
-          jid,
+          ownerJid,
           {
-            audio:
-              buffer,
+            audio: buffer,
 
             mimetype:
               media.content.mimetype ||
@@ -422,30 +428,25 @@ It may no longer be available to this linked WhatsApp session.`
               Boolean(
                 media.content.ptt
               )
-          },
-          {
-            quoted:
-              message
           }
         );
 
         return;
       }
 
+
+      /*
+       * STICKER
+       */
 
       if (
         media.type === "sticker"
       ) {
 
         await sock.sendMessage(
-          jid,
+          ownerJid,
           {
-            sticker:
-              buffer
-          },
-          {
-            quoted:
-              message
+            sticker: buffer
           }
         );
 
@@ -453,15 +454,18 @@ It may no longer be available to this linked WhatsApp session.`
       }
 
 
+      /*
+       * DOCUMENT
+       */
+
       if (
         media.type === "document"
       ) {
 
         await sock.sendMessage(
-          jid,
+          ownerJid,
           {
-            document:
-              buffer,
+            document: buffer,
 
             mimetype:
               media.content.mimetype ||
@@ -470,20 +474,17 @@ It may no longer be available to this linked WhatsApp session.`
             fileName:
               media.content.fileName ||
               "Black-Beast-file"
-          },
-          {
-            quoted:
-              message
           }
         );
 
+        return;
       }
 
 
     } catch (error) {
 
       console.log(
-        "❌ VV send error:",
+        "❌ OK send error:",
         error
       );
 
@@ -491,9 +492,9 @@ It may no longer be available to this linked WhatsApp session.`
       await reply(
         sock,
         message,
-        "❌ Media was downloaded but could not be re-sent."
-      );
 
+        "❌ Media was downloaded but could not be sent to the owner."
+      );
     }
 
   }
