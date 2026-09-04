@@ -1,6 +1,6 @@
 import { downloadContentFromMessage } from "@whiskeysockets/baileys";
 import { registerCommand } from "../../lib/command.js";
-import { getText, reply, unwrapMessage, isOwner } from "../../lib/message.js";
+import { reply, unwrapMessage, isOwner } from "../../lib/message.js";
 
 async function downloadMedia(message, type) {
   const stream = await downloadContentFromMessage(message, type);
@@ -24,22 +24,29 @@ function getQuotedStatus(message) {
 
   if (!context?.quotedMessage) return null;
 
-  const quoted = unwrapMessage(context.quotedMessage);
-
-  // Make sure the quoted message is actually a status
+  // Make sure the quoted message is actually a WhatsApp Status
   if (context.remoteJid !== "status@broadcast") {
     return null;
   }
 
-  return quoted;
+  return unwrapMessage(context.quotedMessage);
+}
+
+async function reactToMessage(sock, message, emoji) {
+  await sock.sendMessage(message.key.remoteJid, {
+    react: {
+      text: emoji,
+      key: message.key
+    }
+  });
 }
 
 registerCommand(
   {
-    name: "statussaver",
-    aliases: ["savestatus", "statussave"],
+    name: "sharp",
+    aliases: [],
     category: "status",
-    description: "Save a replied status",
+    description: "Save a replied WhatsApp Status",
     ownerOnly: true
   },
 
@@ -54,15 +61,15 @@ registerCommand(
       return reply(
         sock,
         message,
-        "❌ Reply directly to a WhatsApp Status with .statussaver"
+        "❌ Reply directly to a WhatsApp Status with .sharp"
       );
     }
 
-    // Get owner number from Railway environment variables
+    // Get owner number from Railway
     const ownerNumber = process.env.OWNER_NUMBER;
 
     if (!ownerNumber) {
-      console.error("❌ OWNER_NUMBER is not set in Railway.");
+      console.error("❌ OWNER_NUMBER is not configured in Railway.");
 
       return reply(
         sock,
@@ -71,12 +78,15 @@ registerCommand(
       );
     }
 
-    // Clean the number and create WhatsApp JID
+    // Convert owner number to WhatsApp JID
     const cleanOwnerNumber = ownerNumber.replace(/\D/g, "");
     const ownerJid = `${cleanOwnerNumber}@s.whatsapp.net`;
 
     try {
-      // PHOTO
+
+      // =========================
+      // IMAGE STATUS
+      // =========================
       if (quoted.imageMessage) {
         const buffer = await downloadMedia(
           quoted.imageMessage,
@@ -85,18 +95,18 @@ registerCommand(
 
         await sock.sendMessage(ownerJid, {
           image: buffer,
-          caption:
-            "✅ *STATUS SAVED*\n\n📷 Image status saved successfully."
+          caption: "📷 *SHARP STATUS SAVER*\n\n✅ Image status saved successfully."
         });
 
-        return reply(
-          sock,
-          message,
-          "✅ Status saved and sent to the owner."
-        );
+        // React with 🪄 instead of sending a confirmation
+        await reactToMessage(sock, message, "🪄");
+
+        return;
       }
 
-      // VIDEO
+      // =========================
+      // VIDEO STATUS
+      // =========================
       if (quoted.videoMessage) {
         const buffer = await downloadMedia(
           quoted.videoMessage,
@@ -105,17 +115,18 @@ registerCommand(
 
         await sock.sendMessage(ownerJid, {
           video: buffer,
-          caption:
-            "✅ *STATUS SAVED*\n\n🎥 Video status saved successfully."
+          caption: "🎥 *SHARP STATUS SAVER*\n\n✅ Video status saved successfully."
         });
 
-        return reply(
-          sock,
-          message,
-          "✅ Status saved and sent to the owner."
-        );
+        // React with 🪄 instead of sending a confirmation
+        await reactToMessage(sock, message, "🪄");
+
+        return;
       }
 
+      // =========================
+      // UNSUPPORTED STATUS
+      // =========================
       return reply(
         sock,
         message,
@@ -123,7 +134,7 @@ registerCommand(
       );
 
     } catch (error) {
-      console.error("STATUS SAVER ERROR:", error);
+      console.error("SHARP STATUS SAVER ERROR:", error);
 
       return reply(
         sock,
