@@ -42,6 +42,7 @@ registerCommand(
     description: "Save a replied status",
     ownerOnly: true
   },
+
   async ({ sock, message }) => {
     if (!isOwner(message)) {
       return reply(sock, message, "❌ Owner only.");
@@ -57,6 +58,23 @@ registerCommand(
       );
     }
 
+    // Get owner number from Railway environment variables
+    const ownerNumber = process.env.OWNER_NUMBER;
+
+    if (!ownerNumber) {
+      console.error("❌ OWNER_NUMBER is not set in Railway.");
+
+      return reply(
+        sock,
+        message,
+        "❌ Owner number is not configured."
+      );
+    }
+
+    // Clean the number and create WhatsApp JID
+    const cleanOwnerNumber = ownerNumber.replace(/\D/g, "");
+    const ownerJid = `${cleanOwnerNumber}@s.whatsapp.net`;
+
     try {
       // PHOTO
       if (quoted.imageMessage) {
@@ -65,18 +83,17 @@ registerCommand(
           "image"
         );
 
-        await sock.sendMessage(
-          message.key.remoteJid,
-          {
-            image: buffer,
-            caption: "✅ Status saved successfully."
-          },
-          {
-            quoted: message
-          }
-        );
+        await sock.sendMessage(ownerJid, {
+          image: buffer,
+          caption:
+            "✅ *STATUS SAVED*\n\n📷 Image status saved successfully."
+        });
 
-        return;
+        return reply(
+          sock,
+          message,
+          "✅ Status saved and sent to the owner."
+        );
       }
 
       // VIDEO
@@ -86,18 +103,17 @@ registerCommand(
           "video"
         );
 
-        await sock.sendMessage(
-          message.key.remoteJid,
-          {
-            video: buffer,
-            caption: "✅ Status saved successfully."
-          },
-          {
-            quoted: message
-          }
-        );
+        await sock.sendMessage(ownerJid, {
+          video: buffer,
+          caption:
+            "✅ *STATUS SAVED*\n\n🎥 Video status saved successfully."
+        });
 
-        return;
+        return reply(
+          sock,
+          message,
+          "✅ Status saved and sent to the owner."
+        );
       }
 
       return reply(
