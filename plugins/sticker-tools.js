@@ -41,8 +41,8 @@ reg("stickerinfo","Show sticker metadata",async({sock,message})=>{
   ].join("\n");
   return sock.sendMessage(message.key.remoteJid,{text},{quoted:message});
 });
-reg("txtsticker","Create a sticker with text over an image",async({sock,message,text})=>{
-  const label=String(text||"").trim();
+reg("txtsticker","Create a sticker with text over an image",async({sock,message,args})=>{
+  const label=args.join(" ").trim();
   if(!label) throw new Error("Usage: reply to an image with .txtsticker Your text");
   const {buffer}=await getMedia(message);
   const base=await sharp(buffer).rotate().resize(512,512,{fit:"inside",withoutEnlargement:true}).png().toBuffer();
@@ -55,8 +55,8 @@ reg("txtsticker","Create a sticker with text over an image",async({sock,message,
   const out=await sharp(base).composite([{input:Buffer.from(svg)}]).webp({quality:82}).toBuffer();
   return sock.sendMessage(message.key.remoteJid,{sticker:out},{quoted:message});
 });
-reg("tgsticker","Import a Telegram sticker pack",async({sock,message,text})=>{
-  const link=String(text||"").trim();
+reg("tgsticker","Import a Telegram sticker pack",async({sock,message,args})=>{
+  const link=args.join(" ").trim();
   const match=link.match(/(?:https?:\/\/)?t\.me\/addstickers\/([A-Za-z0-9_]+)/i);
   if(!match) throw new Error("Usage: .tgsticker https://t.me/addstickers/PackName");
   const token=process.env.TELEGRAM_BOT_TOKEN;
@@ -85,9 +85,9 @@ reg("tgsticker","Import a Telegram sticker pack",async({sock,message,text})=>{
   }
   return sock.sendMessage(message.key.remoteJid,{text:"✅ Imported "+sent+" static stickers from: "+pack.title},{quoted:message});
 });
-reg("album","Send an image as a neatly formatted image post",async({sock,message,text})=>{
+reg("album","Send an image as a neatly formatted image post",async({sock,message,args})=>{
   const {buffer}=await getMedia(message);
-  const caption=String(text||"").trim();
+  const caption=args.join(" ").trim();
   const image=await sharp(buffer).jpeg({quality:92}).toBuffer();
   return sock.sendMessage(message.key.remoteJid,{image,caption:caption||"𓉳 𝐏𝐫𝐢𝐧𝐜𝐞 🥀"},{quoted:message});
 });
