@@ -25,7 +25,8 @@ async function getMedia(message) {
   const buffer=await downloadMediaMessage(target,"buffer",{}, {logger:{info(){},error(){},warn(){},debug(){},trace(){},child(){return this;}},reuploadRequest:async()=>{throw new Error("Media expired. Send it again.");}});
   return {buffer,node,isSticker:!!m.stickerMessage};
 }
-const brand=(body)=>String(body??"")+"\n\n╭━━〔 ♛ 𝐏𝐑𝐈𝐍𝐂𝐄 〕━━╮\n┃ 🥀 𓉳 𝐏𝐫𝐢𝐧𝐜𝐞 🥀\n╰━━━━━━━━━━━━━━╯";\nfunction reg(name,description,handler) {
+const brand=(body)=>String(body??"")+"\n\n╭━━〔 ♛ 𝐏𝐑𝐈𝐍𝐂𝐄 〕━━╮\n┃ 🥀 𓉳 𝐏𝐫𝐢𝐧𝐜𝐞 🥀\n╰━━━━━━━━━━━━━━╯";
+function reg(name,description,handler) {
   registerCommand({name,category:"sticker tools",description},handler);
 }
 reg("stickerinfo","Show sticker metadata",async({sock,message})=>{
