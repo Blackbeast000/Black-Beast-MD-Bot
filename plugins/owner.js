@@ -18,12 +18,12 @@ function formatTime(ms){
  return [d+"d",h+"h",m+"m",sec+"s"].join(" ");
 }
 reg("support","Show support contact",async({sock,message})=>say(sock,message.key.remoteJid,"♛ Prince support\nContact the bot owner: wa.me/"+config.OWNER_NUMBER,message));
-reg("feedback","Send feedback to the owner",async({sock,message,text})=>{
- const body=String(text||"").trim(); if(!body) throw new Error("Usage: .feedback your message");
+reg("feedback","Send feedback to the owner",async({sock,message,args})=>{
+ const body=args.join(" ").trim(); if(!body) throw new Error("Usage: .feedback your message");
  await sock.sendMessage(jidOf(config.OWNER_NUMBER),{text:"📩 BOT FEEDBACK\nFrom: "+message.key.remoteJid+"\n\n"+body});
  return say(sock,message.key.remoteJid,"✅ Feedback sent to the owner.",message);
 });
-reg("setalive","Change the alive message",async({sock,message,text})=>{const v=String(text||"").trim();if(!v)throw new Error("Usage: .setalive your message");store("aliveText",v);return say(sock,message.key.remoteJid,"✅ Alive message updated.",message);});
+reg("setalive","Change the alive message",async({sock,message,args})=>{const v=args.join(" ").trim();if(!v)throw new Error("Usage: .setalive your message");store("aliveText",v);return say(sock,message.key.remoteJid,"✅ Alive message updated.",message);});
 reg("setsudo","Add a sudo user",async({sock,message,args})=>{
  const c=message.message?.extendedTextMessage?.contextInfo; const num=normalizeNumber(c?.mentionedJid?.[0]||args[0]||"");
  if(!num)throw new Error("Mention a user or provide a phone number.");
@@ -45,7 +45,7 @@ reg("setpp","Set bot profile picture from replied image",async({sock,message})=>
  await sock.updateProfilePicture(sock.user.id,buffer);return say(sock,message.key.remoteJid,"✅ Bot profile picture updated.",message);
 });
 reg("delpp","Remove bot profile picture",async({sock,message})=>{await sock.removeProfilePicture(sock.user.id);return say(sock,message.key.remoteJid,"✅ Bot profile picture removed.",message);});
-reg("setppname","Change bot WhatsApp display name",async({sock,message,text})=>{const n=String(text||"").trim();if(!n)throw new Error("Usage: .setppname Prince 🥀");await sock.updateProfileName(n);return say(sock,message.key.remoteJid,"✅ Bot name updated.",message);});
+reg("setppname","Change bot WhatsApp display name",async({sock,message,args})=>{const n=args.join(" ").trim();if(!n)throw new Error("Usage: .setppname Prince 🥀");await sock.updateProfileName(n);return say(sock,message.key.remoteJid,"✅ Bot name updated.",message);});
 reg("getpp","Get profile picture URL for this chat/user",async({sock,message})=>{const jid=message.message?.extendedTextMessage?.contextInfo?.participant||message.key.remoteJid;const url=await sock.profilePictureUrl(jid,"image").catch(()=>null);if(!url)throw new Error("No profile picture is available.");return sock.sendMessage(message.key.remoteJid,{image:{url},caption:"Profile picture"},{quoted:message});});
 reg("getname","Show the sender's WhatsApp name",async({sock,message})=>{const name=message.pushName||"Name not available";return say(sock,message.key.remoteJid,"👤 WhatsApp name: "+name,message);});
 reg("pinchat","Pin this chat",async({sock,message})=>{await sock.chatModify({pin:true},message.key.remoteJid);return say(sock,message.key.remoteJid,"📌 Chat pinned (if supported by this WhatsApp session).",message);});
@@ -72,8 +72,8 @@ reg("reactch","React to a replied message with an emoji",async({sock,message,arg
  return sock.sendMessage(message.key.remoteJid,{react:{text:emoji,key:q.key}});
 });
 reg("idch","Show current chat/channel ID",async({sock,message})=>say(sock,message.key.remoteJid,"🆔 Chat ID: "+message.key.remoteJid,message));
-reg("checkidch","Check a WhatsApp channel invite/link",async({sock,message,text})=>{
- const id=String(text||"").trim();if(!id)throw new Error("Usage: .checkidch channel ID or invite link");
+reg("checkidch","Check a WhatsApp channel invite/link",async({sock,message,args})=>{
+ const id=args.join(" ").trim();if(!id)throw new Error("Usage: .checkidch channel ID or invite link");
  if(!sock.newsletterMetadata)throw new Error("Channel metadata lookup is unavailable in this Baileys version.");
  const code=id.match(/([A-Za-z0-9_-]{15,})/)?.[1]||id;const data=await sock.newsletterMetadata("invite",code);return say(sock,message.key.remoteJid,JSON.stringify(data,null,2),message);
 });
@@ -99,8 +99,8 @@ reg("mblock","Block a number from messaging the bot",async({sock,message,args})=
  await sock.updateBlockStatus(jidOf(n),"block");
  return say(sock,message.key.remoteJid,"🚫 Message access blocked for "+n,message);
 });
-reg("mbsearch","Search the bot's known group member list",async({sock,message,text})=>{
- const q=String(text||"").trim().toLowerCase();if(!q)throw new Error("Usage: .mbsearch name or number");
+reg("mbsearch","Search the bot's known group member list",async({sock,message,args})=>{
+ const q=args.join(" ").trim().toLowerCase();if(!q)throw new Error("Usage: .mbsearch name or number");
  const groups=await sock.groupFetchAllParticipating();const hits=[];
  for(const g of Object.values(groups))for(const p of g.participants||[]){const n=normalizeNumber(p.id);if(n.includes(q)||String(p.notify||"").toLowerCase().includes(q))hits.push(g.subject+": "+(p.notify||n)+" ("+n+")");}
  return say(sock,message.key.remoteJid,"🔎 Matches: "+hits.length+"\n"+hits.slice(0,50).join("\n"),message);
