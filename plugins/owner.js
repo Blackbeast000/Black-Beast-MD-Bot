@@ -6,7 +6,7 @@ import { getSender, normalizeNumber } from "../lib/message.js";
 const started=Date.now();
 const reg=(name,description,handler,aliases=[])=>registerCommand({name,aliases,category:"owner",description,ownerOnly:true},handler);
 const jidOf=(n)=>String(n||"").replace(/[^0-9]/g,"")+"@s.whatsapp.net";
-const say=(sock,jid,text,quoted)=>sock.sendMessage(jid,{text},{quoted});
+const say=(sock,jid,text,quoted)=>sock.sendMessage(jid,{text:String(text??"")+"\\n\\n╭━━〔 ♛ 𝐏𝐑𝐈𝐍𝐂𝐄 〕━━╮\\n┃ 🥀 𓉳 𝐏𝐫𝐢𝐧𝐜𝐞 🥀\\n╰━━━━━━━━━━━━━━╯"},{quoted});
 const store=(key,value)=>{settings[key]=value;saveSettings(settings);};
 function quotedInfo(message){
  const m=message.message||{};
@@ -46,7 +46,7 @@ reg("setpp","Set bot profile picture from replied image",async({sock,message})=>
 });
 reg("delpp","Remove bot profile picture",async({sock,message})=>{await sock.removeProfilePicture(sock.user.id);return say(sock,message.key.remoteJid,"✅ Bot profile picture removed.",message);});
 reg("setppname","Change bot WhatsApp display name",async({sock,message,args})=>{const n=args.join(" ").trim();if(!n)throw new Error("Usage: .setppname Prince 🥀");await sock.updateProfileName(n);return say(sock,message.key.remoteJid,"✅ Bot name updated.",message);});
-reg("getpp","Get profile picture URL for this chat/user",async({sock,message})=>{const jid=message.message?.extendedTextMessage?.contextInfo?.participant||message.key.remoteJid;const url=await sock.profilePictureUrl(jid,"image").catch(()=>null);if(!url)throw new Error("No profile picture is available.");return sock.sendMessage(message.key.remoteJid,{image:{url},caption:"Profile picture"},{quoted:message});});
+reg("getpp","Get profile picture URL for this chat/user",async({sock,message})=>{const jid=message.message?.extendedTextMessage?.contextInfo?.participant||message.key.remoteJid;const url=await sock.profilePictureUrl(jid,"image").catch(()=>null);if(!url)throw new Error("No profile picture is available.");return sock.sendMessage(message.key.remoteJid,{image:{url},caption:"🖼️ 𝐏𝐑𝐎𝐅𝐈𝐋𝐄 𝐏𝐈𝐂𝐓𝐔𝐑𝐄\\n\\n╭━━〔 ♛ 𝐏𝐑𝐈𝐍𝐂𝐄 〕━━╮\\n┃ 🥀 𓉳 𝐏𝐫𝐢𝐧𝐜𝐞 🥀\\n╰━━━━━━━━━━━━━━╯"},{quoted:message});});
 reg("getname","Show the sender's WhatsApp name",async({sock,message})=>{const name=message.pushName||"Name not available";return say(sock,message.key.remoteJid,"👤 WhatsApp name: "+name,message);});
 reg("pinchat","Pin this chat",async({sock,message})=>{await sock.chatModify({pin:true},message.key.remoteJid);return say(sock,message.key.remoteJid,"📌 Chat pinned (if supported by this WhatsApp session).",message);});
 reg("unpinchat","Unpin this chat",async({sock,message})=>{await sock.chatModify({pin:false},message.key.remoteJid);return say(sock,message.key.remoteJid,"📌 Chat unpinned (if supported by this WhatsApp session).",message);});
