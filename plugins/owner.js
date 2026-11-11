@@ -54,7 +54,7 @@ reg("join","Join a WhatsApp group invite link",async({sock,message,text})=>{cons
 reg("joinch","Join a WhatsApp channel invite link",async({sock,message,text})=>{const code=String(text||"").match(/(?:whatsapp\.com\/channel\/|wa\.me\/channel\/)([A-Za-z0-9]+)/)?.[1];if(!code)throw new Error("Usage: .joinch channel invite link");if(!sock.newsletterAcceptInvite)throw new Error("This Baileys version does not expose channel invite joining.");const result=await sock.newsletterAcceptInvite(code);return say(sock,message.key.remoteJid,"✅ Channel joined: "+JSON.stringify(result),message);});
 reg("leave","Leave the current group",async({sock,message,isGroup})=>{if(!isGroup)throw new Error("Use .leave inside a group.");await sock.groupLeave(message.key.remoteJid);return say(sock,message.key.remoteJid,"👋 Left the group.",message);});
 reg("broadcast2","Send text to a specific number",async({sock,message,args,text})=>{
- const n=normalizeNumber(args[0]||"");const body=String(text||"").replace(/^\S+\s*/,"").trim();if(!n||!body)throw new Error("Usage: .broadcast2 234XXXXXXXXX message");
+ const n=normalizeNumber(args[0]||"");const body=args.slice(1).join(" ").trim();if(!n||!body)throw new Error("Usage: .broadcast2 234XXXXXXXXX message");
  await sock.sendMessage(jidOf(n),{text:body});return say(sock,message.key.remoteJid,"✅ Message sent to "+n,message);
 });
 reg("save","Save replied media to the bot's own chat",async({sock,message})=>{
