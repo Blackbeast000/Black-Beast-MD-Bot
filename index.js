@@ -21,7 +21,8 @@ import {
   isGroup,
   isOwner,
   normalizeNumber,
-  reply
+  reply,
+  formatPrinceText
 } from "./lib/message.js";
 
 import {
@@ -559,9 +560,35 @@ async function handleCommand(
 
   try {
 
+    // Give every command a branded socket so direct text replies and
+    // media captions use the same Prince frame as the reply() helper.
+    const commandSock = new Proxy(sock, {
+      get(target, property) {
+        if (property === "sendMessage") {
+          return async (chatJid, payload, options) => {
+            if (!payload || typeof payload !== "object") {
+              return target.sendMessage(chatJid, payload, options);
+            }
+
+            const brandedPayload = { ...payload };
+            if (typeof brandedPayload.text === "string") {
+              brandedPayload.text = formatPrinceText(brandedPayload.text);
+            }
+            if (typeof brandedPayload.caption === "string") {
+              brandedPayload.caption = formatPrinceText(brandedPayload.caption);
+            }
+            return target.sendMessage(chatJid, brandedPayload, options);
+          };
+        }
+
+        const value = Reflect.get(target, property, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      }
+    });
+
     await command.handler({
 
-      sock,
+      sock: commandSock,
 
       message,
 
