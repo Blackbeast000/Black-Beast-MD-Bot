@@ -1,4 +1,4 @@
-import { registerCommand, getCommands } from "../lib/command.js";
+import { registerCommand, getCommands, renameCommand } from "../lib/command.js";
 import { config } from "../config.js";
 import { settings, saveSettings } from "../lib/database.js";
 import { getSender, normalizeNumber } from "../lib/message.js";
@@ -22,6 +22,13 @@ reg("feedback","Send feedback to the owner",async({sock,message,args})=>{
  const body=args.join(" ").trim(); if(!body) throw new Error("Usage: .feedback your message");
  await sock.sendMessage(jidOf(config.OWNER_NUMBER),{text:"📩 BOT FEEDBACK\nFrom: "+message.key.remoteJid+"\n\n"+body});
  return say(sock,message.key.remoteJid,"✅ Feedback sent to the owner.",message);
+});
+reg("command","Rename any bot command; the old name stops working",async({sock,message,args})=>{
+ const oldName=String(args[0]||"").replace(/^\\./,"").trim().toLowerCase();
+ const newName=String(args[1]||"").replace(/^\\./,"").trim().toLowerCase();
+ if(!oldName||!newName) throw new Error("Usage: .command oldname newname\\nExample: .command alive Hey");
+ const result=renameCommand(oldName,newName);
+ return say(sock,message.key.remoteJid,"👑 COMMAND RENAMED\\n\\n✅ Old command: ."+result.oldName+" (disabled)\\n✨ New command: ."+result.newName+"\\n\\nThe new name is saved permanently, including after Railway restarts.",message);
 });
 reg("setalive","Change the alive message",async({sock,message,args})=>{const v=args.join(" ").trim();if(!v)throw new Error("Usage: .setalive your message");store("aliveText",v);return say(sock,message.key.remoteJid,"✅ Alive message updated.",message);});
 
