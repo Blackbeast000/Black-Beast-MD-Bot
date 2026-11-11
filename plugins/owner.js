@@ -17,7 +17,6 @@ function formatTime(ms){
  const s=Math.floor(ms/1000),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),sec=s%60;
  return [d+"d",h+"h",m+"m",sec+"s"].join(" ");
 }
-reg("profile","Show bot profile details",async({sock,message})=>say(sock,message.key.remoteJid,"𓉳 𝐏𝐑𝐈𝐍𝐂𝐄 🥀\nVersion: "+config.VERSION+"\nOwner: "+config.OWNER_NUMBER+"\nPrefix: "+settings.prefix+"\nMode: "+settings.mode,message));
 reg("support","Show support contact",async({sock,message})=>say(sock,message.key.remoteJid,"♛ Prince support\nContact the bot owner: wa.me/"+config.OWNER_NUMBER,message));
 reg("feedback","Send feedback to the owner",async({sock,message,text})=>{
  const body=String(text||"").trim(); if(!body) throw new Error("Usage: .feedback your message");
