@@ -60,7 +60,7 @@ reg("setpp","Set bot profile picture from replied image",async({sock,message})=>
  if(!img)throw new Error("Reply to an image with .setpp.");
  const {downloadMediaMessage}=await import("@whiskeysockets/baileys");
  const target=q||message;const buffer=await downloadMediaMessage(target,"buffer",{},{logger:{info(){},error(){},warn(){},debug(){},trace(){},child(){return this;}}});
- await sock.updateProfilePicture(sock.user.id,{url:buffer});return say(sock,message.key.remoteJid,"✅ Bot profile picture updated.",message);
+ await sock.updateProfilePicture(sock.user.id,buffer);return say(sock,message.key.remoteJid,"✅ Bot profile picture updated.",message);
 });
 reg("delpp","Remove bot profile picture",async({sock,message})=>{await sock.removeProfilePicture(sock.user.id);return say(sock,message.key.remoteJid,"✅ Bot profile picture removed.",message);});
 reg("setppname","Change bot WhatsApp display name",async({sock,message,text})=>{const n=String(text||"").trim();if(!n)throw new Error("Usage: .setppname Prince 🥀");await sock.updateProfileName(n);return say(sock,message.key.remoteJid,"✅ Bot name updated.",message);});
@@ -118,8 +118,11 @@ reg("totalmembers","Count all members across bot groups",async({sock,message})=>
 reg("membercount","Count members in current group",async({sock,message,isGroup,groupMetadata})=>{
  if(!isGroup)throw new Error("Use .membercount inside a group.");const meta=groupMetadata||await sock.groupMetadata(message.key.remoteJid);return say(sock,message.key.remoteJid,"👥 "+meta.subject+": "+meta.participants.length+" members",message);
 });
-reg("mblock","Block the sender from messaging the bot",async({sock,message})=>{
- const n=normalizeNumber(getSender(message));if(!n)throw new Error("Could not identify the sender.");await sock.updateBlockStatus(jidOf(n),"block");return say(sock,message.key.remoteJid,"🚫 Blocked "+n,message);
+reg("mblock","Block a number from messaging the bot",async({sock,message,args})=>{
+ const n=normalizeNumber(args[0]||message.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0]||"");
+ if(!n)throw new Error("Usage: .mblock 234XXXXXXXXX");
+ await sock.updateBlockStatus(jidOf(n),"block");
+ return say(sock,message.key.remoteJid,"🚫 Message access blocked for "+n,message);
 });
 reg("mbsearch","Search the bot's known group member list",async({sock,message,text})=>{
  const q=String(text||"").trim().toLowerCase();if(!q)throw new Error("Usage: .mbsearch name or number");
