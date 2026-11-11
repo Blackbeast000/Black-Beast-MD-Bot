@@ -28,6 +28,7 @@ registerCommand(
   }) => {
 
     const text =
+(settings.aliveText ||
 `🪼 *${config.BOT_NAME}*
 Hey 👋 boss I'm alive 🦾🥹
 Boss don't forget our motivation 🧏👇
@@ -39,7 +40,7 @@ Boss don't forget our motivation 🧏👇
 
 💖 Auto Status React:${settings.autoReactStatus ? "ON ✅" : "OFF ❌"}
 
-🎭 Status Emoji:${settings.statusEmoji}`;
+🎭 Status Emoji:${settings.statusEmoji}`);
 
     await reply(
       sock,
