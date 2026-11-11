@@ -697,6 +697,25 @@ async function startBlackBeast() {
   ━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
   sock.ev.on(
+    "call",
+    async calls => {
+      if (!settings.antiCall) return;
+      for (const call of calls || []) {
+        if (call.status !== "offer") continue;
+        try {
+          await sock.rejectCall(call.id, call.from);
+          await sock.sendMessage(call.from, {
+            text: "📵 Prince does not accept WhatsApp calls. Please send a message instead."
+          });
+        } catch (error) {
+          console.log("⚠️ Could not reject call:", error?.message || error);
+        }
+      }
+    }
+  );
+
+
+  sock.ev.on(
     "messages.upsert",
 
     async event => {
