@@ -45,12 +45,14 @@ reg("txtsticker","Create a sticker with text over an image",async({sock,message,
   const label=String(text||"").trim();
   if(!label) throw new Error("Usage: reply to an image with .txtsticker Your text");
   const {buffer}=await getMedia(message);
-  const meta=await sharp(buffer).metadata();
-  const w=Math.min(meta.width||512,512),h=Math.min(meta.height||512,512);
+  const base=await sharp(buffer).rotate().resize(512,512,{fit:"inside",withoutEnlargement:true}).png().toBuffer();
+  const meta=await sharp(base).metadata();
+  const w=meta.width||512,h=meta.height||512;
   const safe=label.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").slice(0,100);
   const font=Math.max(20,Math.min(42,Math.floor(w/12)));
-  const svg='<svg width="'+w+'" height="'+h+'"><rect x="0" y="'+Math.max(0,h- Math.floor(h*.25))+'" width="'+w+'" height="'+Math.floor(h*.25)+'" fill="#000" opacity=".48"/><text x="50%" y="'+(h- Math.floor(h*.09))+'" text-anchor="middle" font-family="Arial" font-size="'+font+'" font-weight="bold" fill="white">'+safe+'</text></svg>';
-  const out=await sharp(buffer).rotate().resize(512,512,{fit:"inside",withoutEnlargement:true}).composite([{input:Buffer.from(svg)}]).webp({quality:82}).toBuffer();
+  const band=Math.floor(h*.25);
+  const svg='<svg width="'+w+'" height="'+h+'"><rect x="0" y="'+(h-band)+'" width="'+w+'" height="'+band+'" fill="#000" opacity=".48"/><text x="50%" y="'+(h-Math.floor(h*.09))+'" text-anchor="middle" font-family="Arial" font-size="'+font+'" font-weight="bold" fill="white">'+safe+'</text></svg>';
+  const out=await sharp(base).composite([{input:Buffer.from(svg)}]).webp({quality:82}).toBuffer();
   return sock.sendMessage(message.key.remoteJid,{sticker:out},{quoted:message});
 });
 reg("tgsticker","Import a Telegram sticker pack",async({sock,message,text})=>{
