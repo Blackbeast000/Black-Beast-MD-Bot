@@ -57,8 +57,31 @@ reg("tgsticker","Import a Telegram sticker pack",async({sock,message,text})=>{
   const link=String(text||"").trim();
   const match=link.match(/(?:https?:\/\/)?t\.me\/addstickers\/([A-Za-z0-9_]+)/i);
   if(!match) throw new Error("Usage: .tgsticker https://t.me/addstickers/PackName");
-  if(!process.env.TELEGRAM_BOT_TOKEN) throw new Error("Set TELEGRAM_BOT_TOKEN in Railway Variables. Telegram pack import requires a Telegram bot token.");
-  throw new Error("Telegram pack import is registered, but the Telegram file-to-WhatsApp conversion service is not connected yet.");
+  const token=process.env.TELEGRAM_BOT_TOKEN;
+  if(!token) throw new Error("Set TELEGRAM_BOT_TOKEN in Railway Variables to import Telegram sticker packs.");
+  const api="https://api.telegram.org/bot"+token+"/";
+  const call=async(method,params={})=>{
+    const r=await fetch(api+method,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(params),signal:AbortSignal.timeout(20000)});
+    const data=await r.json().catch(()=>({}));
+    if(!r.ok||!data.ok) throw new Error(data.description||"Telegram API request failed.");
+    return data.result;
+  };
+  const pack=await call("getStickerSet",{name:match[1]});
+  const items=(pack.stickers||[]).filter(x=>!x.is_animated&&!x.is_video).slice(0,20);
+  if(!items.length) throw new Error("This pack has no static image stickers. Animated/video Telegram stickers are not supported by this importer yet.");
+  let sent=0;
+  for(const item of items){
+    const file=await call("getFile",{file_id:item.file_id});
+    if(!file.file_path) continue;
+    const response=await fetch("https://api.telegram.org/file/bot"+token+"/"+file.file_path,{signal:AbortSignal.timeout(20000)});
+    if(!response.ok) continue;
+    const bytes=Buffer.from(await response.arrayBuffer());
+    if(!bytes.length||bytes.length>2*1024*1024) continue;
+    const webp=await sharp(bytes).resize(512,512,{fit:"inside",withoutEnlargement:true}).webp({quality:82}).toBuffer();
+    await sock.sendMessage(message.key.remoteJid,{sticker:webp},{quoted:message});
+    sent++;
+  }
+  return sock.sendMessage(message.key.remoteJid,{text:"✅ Imported "+sent+" static stickers from: "+pack.title},{quoted:message});
 });
 reg("album","Send an image as a neatly formatted image post",async({sock,message,text})=>{
   const {buffer}=await getMedia(message);
