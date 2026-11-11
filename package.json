@@ -1,7 +1,7 @@
 {
-  "name": "black-beast-md-bot",
+  "name": "prince-whatsapp-bot",
   "version": "1.0.0",
-  "description": "Black Beast MD - 24/7 WhatsApp Multi-Device Bot",
+  "description": "PRINCE 🥀 - WhatsApp Multi-Device Bot",
   "main": "index.js",
   "type": "module",
   "scripts": {
