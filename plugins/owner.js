@@ -78,7 +78,7 @@ reg("checkidch","Check a WhatsApp channel invite/link",async({sock,message,args}
  const code=id.match(/([A-Za-z0-9_-]{15,})/)?.[1]||id;const data=await sock.newsletterMetadata("invite",code);return say(sock,message.key.remoteJid,JSON.stringify(data,null,2),message);
 });
 for(const [name,key,desc] of [["autoviewstatus","autoViewStatus","Toggle automatic status viewing"],["alwaysonline","alwaysOnline","Toggle always-online presence"],["autoreact","autoReactMsg","Toggle automatic message reactions"],["anticall","antiCall","Toggle incoming-call rejection"]]){
- reg(name,desc,async({sock,message,args})=>{
+ if (!getCommands().some(command => command.name === name)) reg(name,desc,async({sock,message,args})=>{
   const v=String(args[0]||"").toLowerCase();if(!["on","off"].includes(v))throw new Error("Usage: ."+name+" on/off");
   store(key,v==="on");if(name==="alwaysonline")await sock.sendPresenceUpdate(v==="on"?"available":"unavailable").catch(()=>{});return say(sock,message.key.remoteJid,"✅ "+name+" "+v.toUpperCase(),message);
  });
