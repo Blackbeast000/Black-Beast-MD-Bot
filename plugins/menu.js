@@ -781,24 +781,60 @@ registerCommand({
   category: "settings",
   description: "Set the image URL displayed with the menu",
   ownerOnly: true
-}, async ({ sock, message, text, isOwner }) => {
+}, async ({ sock, message, args = [], isOwner }) => {
+  const jid = message.key.remoteJid;
   if (!isOwner) {
-    await sock.sendMessage(message.key.remoteJid, { text: "⛔ Owner only command." }, { quoted: message });
+    await sock.sendMessage(jid, { text: "⛔ This command is reserved for the Prince owner." }, { quoted: message });
     return;
   }
-  const url = String(text || "").trim().split(/\s+/)[0];
-  if (!url) {
-    await sock.sendMessage(message.key.remoteJid, { text: "Usage: .setmenuimage https://example.com/menu.gif\nUse a direct image URL (JPG, PNG, or GIF)." }, { quoted: message });
+
+  // The dispatcher passes the full command in text; args contains only the URL.
+  const input = args.join(" ").trim();
+  if (!input) {
+    await sock.sendMessage(jid, { text: "Usage: .setmenuimage https://ibb.co/your-image\\nYou can use an ImgBB page link or a direct image URL." }, { quoted: message });
     return;
   }
+
+  let imageUrl;
   try {
-    const parsed = new URL(url);
-    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Invalid protocol");
-  } catch {
-    await sock.sendMessage(message.key.remoteJid, { text: "❌ Please provide a valid http:// or https:// image URL." }, { quoted: message });
+    const parsed = new URL(input);
+    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Unsupported URL protocol");
+
+    // ImgBB share pages are not image files. Resolve their og:image URL.
+    if (parsed.hostname === "ibb.co" || parsed.hostname.endsWith(".ibb.co")) {
+      const page = await fetch(parsed.href, {
+        headers: { "user-agent": "Mozilla/5.0 PrinceBot/3.0" },
+        signal: AbortSignal.timeout(15000)
+      });
+      if (!page.ok) throw new Error("ImgBB page could not be opened (HTTP " + page.status + ").");
+      const html = await page.text();
+      const match = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
+        || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+      if (!match?.[1]) throw new Error("ImgBB did not provide a direct image link. Check that the image is public.");
+      imageUrl = new URL(match[1].replace(/&amp;/g, "&"), parsed.href).href;
+    } else {
+      imageUrl = parsed.href;
+    }
+
+    const check = await fetch(imageUrl, {
+      method: "GET",
+      headers: { range: "bytes=0-0", "user-agent": "Mozilla/5.0 PrinceBot/3.0" },
+      signal: AbortSignal.timeout(15000)
+    });
+    const type = check.headers.get("content-type") || "";
+    if (!check.ok || !type.toLowerCase().startsWith("image/")) {
+      throw new Error("That link does not return an image file. Use a public JPG, PNG, WEBP or GIF image link.");
+    }
+  } catch (error) {
+    await sock.sendMessage(jid, {
+      text: "❌ I couldn't use that menu image link.\\n\\n" + (error?.message || "Please check the URL and try again.")
+    }, { quoted: message });
     return;
   }
-  settings.menuImage = url;
+
+  settings.menuImage = imageUrl;
   saveSettings(settings);
-  await sock.sendMessage(message.key.remoteJid, { text: "✅ Prince menu image URL saved. Send .menu to preview it." }, { quoted: message });
+  await sock.sendMessage(jid, {
+    text: "✅ Prince menu image saved successfully.\\n\\n🖼️ ImgBB link resolved and checked.\\nSend .menu to preview it."
+  }, { quoted: message });
 });
