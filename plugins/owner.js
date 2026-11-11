@@ -24,6 +24,33 @@ reg("feedback","Send feedback to the owner",async({sock,message,args})=>{
  return say(sock,message.key.remoteJid,"✅ Feedback sent to the owner.",message);
 });
 reg("setalive","Change the alive message",async({sock,message,args})=>{const v=args.join(" ").trim();if(!v)throw new Error("Usage: .setalive your message");store("aliveText",v);return say(sock,message.key.remoteJid,"✅ Alive message updated.",message);});
+
+reg("setaliveimage","Set the image displayed by .alive",async({sock,message,args})=>{
+ const input=args.join(" ").trim();
+ if(!input) throw new Error("Usage: .setaliveimage https://ibb.co/your-image");
+ let imageUrl;
+ try {
+  const parsed=new URL(input);
+  if(!["http:","https:"].includes(parsed.protocol)) throw new Error("Only HTTP and HTTPS links are supported.");
+  if(parsed.hostname==="ibb.co"||parsed.hostname.endsWith(".ibb.co")){
+   const page=await fetch(parsed.href,{headers:{"user-agent":"Mozilla/5.0 PrinceBot/3.0"},signal:AbortSignal.timeout(15000)});
+   if(!page.ok) throw new Error("ImgBB page could not be opened (HTTP "+page.status+").");
+   const html=await page.text();
+   const match=html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)||html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+   if(!match?.[1]) throw new Error("Could not find a public direct image on that ImgBB page.");
+   imageUrl=new URL(match[1].replace(/&amp;/g,"&"),parsed.href).href;
+  } else imageUrl=parsed.href;
+  const check=await fetch(imageUrl,{headers:{range:"bytes=0-0","user-agent":"Mozilla/5.0 PrinceBot/3.0"},signal:AbortSignal.timeout(15000)});
+  const type=check.headers.get("content-type")||"";
+  if(!check.ok||!type.toLowerCase().startsWith("image/")) throw new Error("The link does not return an image file.");
+ } catch(error){throw new Error("Couldn't set alive image: "+(error?.message||"Check the link."));}
+ store("aliveImage",imageUrl);
+ return say(sock,message.key.remoteJid,"✅ Alive image saved! It will appear whenever you use .alive.",message);
+});
+reg("delaliveimage","Remove the image displayed by .alive",async({sock,message})=>{
+ store("aliveImage","");
+ return say(sock,message.key.remoteJid,"🗑️ Alive image removed. .alive will now send text only.",message);
+});
 reg("setsudo","Add a sudo user",async({sock,message,args})=>{
  const c=message.message?.extendedTextMessage?.contextInfo; const num=normalizeNumber(c?.mentionedJid?.[0]||args[0]||"");
  if(!num)throw new Error("Mention a user or provide a phone number.");
