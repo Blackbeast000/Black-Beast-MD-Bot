@@ -791,7 +791,7 @@ registerCommand({
   // The dispatcher passes the full command in text; args contains only the URL.
   const input = args.join(" ").trim();
   if (!input) {
-    await sock.sendMessage(jid, { text: "Usage: .setmenuimage https://ibb.co/your-image\\nYou can use an ImgBB page link or a direct image URL." }, { quoted: message });
+    await sock.sendMessage(jid, { text: "Usage: .setmenuimage https://ibb.co/your-image\nYou can use an ImgBB page link or a direct image URL." }, { quoted: message });
     return;
   }
 
@@ -827,7 +827,7 @@ registerCommand({
     }
   } catch (error) {
     await sock.sendMessage(jid, {
-      text: "❌ I couldn't use that menu image link.\\n\\n" + (error?.message || "Please check the URL and try again.")
+      text: "❌ I couldn't use that menu image link.\n\n" + (error?.message || "Please check the URL and try again.")
     }, { quoted: message });
     return;
   }
@@ -835,6 +835,6 @@ registerCommand({
   settings.menuImage = imageUrl;
   saveSettings(settings);
   await sock.sendMessage(jid, {
-    text: "✅ Prince menu image saved successfully.\\n\\n🖼️ ImgBB link resolved and checked.\\nSend .menu to preview it."
+    text: "✅ Prince menu image saved successfully.\n\n🖼️ ImgBB link resolved and checked.\nSend .menu to preview it."
   }, { quoted: message });
 });
