@@ -42,10 +42,21 @@ Boss don't forget our motivation 🧏👇
 
 🎭 Status Emoji:${settings.statusEmoji}`);
 
-    await reply(
-      sock,
-      message,
-      text
-    );
+    if (settings.aliveImage) {
+      await sock.sendMessage(
+        message.key.remoteJid,
+        {
+          image: { url: settings.aliveImage },
+          caption: text
+        },
+        { quoted: message }
+      );
+    } else {
+      await reply(
+        sock,
+        message,
+        text
+      );
+    }
   }
 );
