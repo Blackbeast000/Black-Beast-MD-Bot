@@ -18,7 +18,7 @@ export const config = {
 
   BOT_NAME:
     process.env.BOT_NAME ||
-    "PRINCE",
+    "𓉳 𝐏𝐫𝐢𝐧𝐜𝐞 🥀",
 
   PREFIX:
     process.env.PREFIX ||
@@ -41,5 +41,5 @@ export const config = {
     ).toLowerCase(),
 
   VERSION:
-    "2.0.0"
+    "3.0.0"
 };
