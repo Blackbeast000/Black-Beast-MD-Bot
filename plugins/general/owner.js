@@ -11,7 +11,7 @@ registerCommand(
     const ownerNumber = String(config.OWNER_NUMBER || "2347053098253").replace(/[^0-9]/g, "");
 
     const text = `╭━━〔 ♛ 𝐏𝐑𝐈𝐍𝐂𝐄 〕━━╮
-           🛸 𝐁𝐨𝐭 𝐎𝐰𝐧𝐞𝐫
+           🛸Bot owner
 🪼 Name: Prince Bot Owner
 📱 Number: ${ownerNumber}
 💎 Status: Official Owner
