@@ -25,7 +25,7 @@ async function getMedia(message) {
   const buffer=await downloadMediaMessage(target,"buffer",{}, {logger:{info(){},error(){},warn(){},debug(){},trace(){},child(){return this;}},reuploadRequest:async()=>{throw new Error("Media expired. Send it again.");}});
   return {buffer,node,isSticker:!!m.stickerMessage};
 }
-const brand=(body)=>String(body??"")+"\\n\\n╭━━〔 ♛ 𝐏𝐑𝐈𝐍𝐂𝐄 〕━━╮\\n┃ 🥀 𓉳 𝐏𝐫𝐢𝐧𝐜𝐞 🥀\\n╰━━━━━━━━━━━━━━╯";\nfunction reg(name,description,handler) {
+const brand=(body)=>String(body??"")+"\n\n╭━━〔 ♛ 𝐏𝐑𝐈𝐍𝐂𝐄 〕━━╮\n┃ 🥀 𓉳 𝐏𝐫𝐢𝐧𝐜𝐞 🥀\n╰━━━━━━━━━━━━━━╯";\nfunction reg(name,description,handler) {
   registerCommand({name,category:"sticker tools",description},handler);
 }
 reg("stickerinfo","Show sticker metadata",async({sock,message})=>{
@@ -89,5 +89,5 @@ reg("album","Send an image as a neatly formatted image post",async({sock,message
   const {buffer}=await getMedia(message);
   const caption=args.join(" ").trim();
   const image=await sharp(buffer).jpeg({quality:92}).toBuffer();
-  return sock.sendMessage(message.key.remoteJid,{image,caption:brand("🖼️ 𝐀𝐋𝐁𝐔𝐌 𝐏𝐎𝐒𝐓\\n"+(caption||"A moment captured in style."))},{quoted:message});
+  return sock.sendMessage(message.key.remoteJid,{image,caption:brand("🖼️ 𝐀𝐋𝐁𝐔𝐌 𝐏𝐎𝐒𝐓\n"+(caption||"A moment captured in style."))},{quoted:message});
 });
