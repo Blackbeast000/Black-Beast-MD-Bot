@@ -53,7 +53,7 @@ reg("txtsticker","Create a sticker with text over an image",async({sock,message,
   const band=Math.floor(h*.25);
   const svg='<svg width="'+w+'" height="'+h+'"><rect x="0" y="'+(h-band)+'" width="'+w+'" height="'+band+'" fill="#000" opacity=".48"/><text x="50%" y="'+(h-Math.floor(h*.09))+'" text-anchor="middle" font-family="Arial" font-size="'+font+'" font-weight="bold" fill="white">'+safe+'</text></svg>';
   const out=await sharp(base).composite([{input:Buffer.from(svg)}]).webp({quality:82}).toBuffer();
-  return sock.sendMessage(message.key.remoteJid,{sticker:out},{quoted:message});
+  await sock.sendMessage(message.key.remoteJid,{sticker:out},{quoted:message});
   await sock.sendMessage(message.key.remoteJid,{text:brand("✨ Your custom sticker is ready!")},{quoted:message});
 });
 reg("tgsticker","Import a Telegram sticker pack",async({sock,message,args})=>{
