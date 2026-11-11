@@ -1,3 +1,4 @@
+import { registerCommand } from "../../lib/command.js";
 import { reply } from "../../lib/message.js";
 import { config } from "../../config.js";
 import { settings } from "../../lib/database.js";
