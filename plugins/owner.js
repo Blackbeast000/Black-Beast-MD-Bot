@@ -24,11 +24,11 @@ reg("feedback","Send feedback to the owner",async({sock,message,args})=>{
  return say(sock,message.key.remoteJid,"✅ Feedback sent to the owner.",message);
 });
 reg("command","Rename any bot command; the old name stops working",async({sock,message,args})=>{
- const oldName=String(args[0]||"").replace(/^\\./,"").trim().toLowerCase();
- const newName=String(args[1]||"").replace(/^\\./,"").trim().toLowerCase();
- if(!oldName||!newName) throw new Error("Usage: .command oldname newname\\nExample: .command alive Hey");
+ const oldName=String(args[0]||"").replace(/^\./,"").trim().toLowerCase();
+ const newName=String(args[1]||"").replace(/^\./,"").trim().toLowerCase();
+ if(!oldName||!newName) throw new Error("Usage: .command oldname newname\nExample: .command alive Hey");
  const result=renameCommand(oldName,newName);
- return say(sock,message.key.remoteJid,"👑 COMMAND RENAMED\\n\\n✅ Old command: ."+result.oldName+" (disabled)\\n✨ New command: ."+result.newName+"\\n\\nThe new name is saved permanently, including after Railway restarts.",message);
+ return say(sock,message.key.remoteJid,"👑 COMMAND RENAMED\n\n✅ Old command: ."+result.oldName+" (disabled)\n✨ New command: ."+result.newName+"\n\nThe new name is saved permanently, including after Railway restarts.",message);
 });
 reg("setalive","Change the alive message",async({sock,message,args})=>{const v=args.join(" ").trim();if(!v)throw new Error("Usage: .setalive your message");store("aliveText",v);return say(sock,message.key.remoteJid,"✅ Alive message updated.",message);});
 
