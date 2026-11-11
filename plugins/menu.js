@@ -40,7 +40,7 @@ const FULL_MENU = String.raw\`𓉳
 ┃ ♛ .todoc
 ┃ ♛ .toview
 ┃ ♛ .toviewonce
-┃ ♛ .vv
+┃ ♛ .vv  (alias .ok)
 ┃ ♛ .vv2
 ┃ ♛ .take
 ┃ ♛ .mediatag
