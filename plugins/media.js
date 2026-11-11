@@ -201,12 +201,6 @@ reg("del","Delete a replied message (WhatsApp permissions apply)",async({sock,me
   const q=quoted(message);
   if(!q?.key?.id) throw new Error("Reply to the message you want to delete.");
   return sock.sendMessage(message.key.remoteJid,{delete:q.key});
-},["delete"]);
-reg("forward","Forward a replied message to this chat or a number",async({sock,message,args})=>{
-  const q=quoted(message);
-  if(!q?.message) throw new Error("Reply to the message you want to forward.");
-  const target=args[0] && /^\d{5,20}$/.test(args[0])?args[0]+"@s.whatsapp.net":message.key.remoteJid;
-  return sock.sendMessage(target,q.message);
 });
 reg("volaudio","Change the volume of replied audio/video",async({sock,message,args})=>{
   const m=await media(message);
