@@ -839,6 +839,10 @@ async function startBlackBeast() {
         reconnecting =
           false;
 
+        if (settings.alwaysOnline) {
+          await sock.sendPresenceUpdate("available").catch(() => {});
+        }
+
 
         console.log("");
         console.log(
