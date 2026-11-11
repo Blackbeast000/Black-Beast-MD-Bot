@@ -2,7 +2,7 @@ import { registerCommand } from "../lib/command.js";
 import { settings, saveSettings } from "../lib/database.js";
 import { config } from "../config.js";
 
-const FULL_MENU = String.raw\`𓉳
+const FULL_MENU = String.raw`𓉳
 𝐓𝐇𝐄 𝐑𝐎𝐘𝐀𝐋 𝐄𝐌𝐏𝐈𝐑𝐄
 𝐏𝐑𝐈𝐍𝐂𝐄 🥀
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -678,14 +678,14 @@ const FULL_MENU = String.raw\`𓉳
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 ▶ ᴛʏᴘᴇ {{PREFIX}}menu2 ғᴏʀ ᴀ sʜᴏʀᴛᴇʀ ᴍᴇɴᴜ
-𓉳 𝐑𝐔𝐋𝐄 𝐘𝐎𝐔𝐑 𝐖𝐎𝐑𝐋𝐃\`;
+𓉳 𝐑𝐔𝐋𝐄 𝐘𝐎𝐔𝐑 𝐖𝐎𝐑𝐋𝐃`;
 
 function runtime() {
   const seconds = Math.floor(process.uptime());
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   const s = seconds % 60;
-  return \`\${h}h \${m}m \${s}s\`;
+  return `\${h}h \${m}m \${s}s`;
 }
 
 function menuText(message, sock) {
@@ -734,7 +734,7 @@ registerCommand({
   description: "Show a shorter Prince menu"
 }, async ({ sock, message }) => {
   const prefix = settings.prefix || config.PREFIX || ".";
-  const shortMenu = \`𓉳 𝐏𝐑𝐈𝐍𝐂𝐄 🥀 — 𝐐𝐔𝐈𝐂𝐊 𝐌𝐄𝐍𝐔
+  const shortMenu = `𓉳 𝐏𝐑𝐈𝐍𝐂𝐄 🥀 — 𝐐𝐔𝐈𝐂𝐊 𝐌𝐄𝐍𝐔
 
 ♛ 𝐁𝐎𝐓
 ┃ \${prefix}menu
@@ -772,7 +772,7 @@ registerCommand({
 ┃ \${prefix}imagine
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
-𝐏𝐎𝐖𝐄𝐑𝐄𝐃 𝐁𝐘 𝐏𝐑𝐈𝐍𝐂𝐄 𝐄𝐃𝐈𝐓 🥀\`;
+𝐏𝐎𝐖𝐄𝐑𝐄𝐃 𝐁𝐘 𝐏𝐑𝐈𝐍𝐂𝐄 𝐄𝐃𝐈𝐓 🥀`;
   await sendMenu(sock, message, shortMenu);
 });
 
