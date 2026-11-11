@@ -25,7 +25,7 @@ async function getMedia(message) {
   const buffer=await downloadMediaMessage(target,"buffer",{}, {logger:{info(){},error(){},warn(){},debug(){},trace(){},child(){return this;}},reuploadRequest:async()=>{throw new Error("Media expired. Send it again.");}});
   return {buffer,node,isSticker:!!m.stickerMessage};
 }
-function reg(name,description,handler) {
+const brand=(body)=>String(body??"")+"\\n\\n╭━━〔 ♛ 𝐏𝐑𝐈𝐍𝐂𝐄 〕━━╮\\n┃ 🥀 𓉳 𝐏𝐫𝐢𝐧𝐜𝐞 🥀\\n╰━━━━━━━━━━━━━━╯";\nfunction reg(name,description,handler) {
   registerCommand({name,category:"sticker tools",description},handler);
 }
 reg("stickerinfo","Show sticker metadata",async({sock,message})=>{
@@ -39,7 +39,7 @@ reg("stickerinfo","Show sticker metadata",async({sock,message})=>{
     "MIME: "+(node.mimetype||"image/webp"),
     "File length: "+(node.fileLength||"Unknown")
   ].join("\n");
-  return sock.sendMessage(message.key.remoteJid,{text},{quoted:message});
+  return sock.sendMessage(message.key.remoteJid,{text:brand(text)},{quoted:message});
 });
 reg("txtsticker","Create a sticker with text over an image",async({sock,message,args})=>{
   const label=args.join(" ").trim();
@@ -53,7 +53,7 @@ reg("txtsticker","Create a sticker with text over an image",async({sock,message,
   const band=Math.floor(h*.25);
   const svg='<svg width="'+w+'" height="'+h+'"><rect x="0" y="'+(h-band)+'" width="'+w+'" height="'+band+'" fill="#000" opacity=".48"/><text x="50%" y="'+(h-Math.floor(h*.09))+'" text-anchor="middle" font-family="Arial" font-size="'+font+'" font-weight="bold" fill="white">'+safe+'</text></svg>';
   const out=await sharp(base).composite([{input:Buffer.from(svg)}]).webp({quality:82}).toBuffer();
-  return sock.sendMessage(message.key.remoteJid,{sticker:out},{quoted:message});
+  return sock.sendMessage(message.key.remoteJid,{sticker:out},{quoted:message});\n  await sock.sendMessage(message.key.remoteJid,{text:brand("✨ Your custom sticker is ready!")},{quoted:message});
 });
 reg("tgsticker","Import a Telegram sticker pack",async({sock,message,args})=>{
   const link=args.join(" ").trim();
@@ -83,11 +83,11 @@ reg("tgsticker","Import a Telegram sticker pack",async({sock,message,args})=>{
     await sock.sendMessage(message.key.remoteJid,{sticker:webp},{quoted:message});
     sent++;
   }
-  return sock.sendMessage(message.key.remoteJid,{text:"✅ Imported "+sent+" static stickers from: "+pack.title},{quoted:message});
+  return sock.sendMessage(message.key.remoteJid,{text:brand("✅ Imported "+sent+" static stickers from: "+pack.title)},{quoted:message});
 });
 reg("album","Send an image as a neatly formatted image post",async({sock,message,args})=>{
   const {buffer}=await getMedia(message);
   const caption=args.join(" ").trim();
   const image=await sharp(buffer).jpeg({quality:92}).toBuffer();
-  return sock.sendMessage(message.key.remoteJid,{image,caption:caption||"𓉳 𝐏𝐫𝐢𝐧𝐜𝐞 🥀"},{quoted:message});
+  return sock.sendMessage(message.key.remoteJid,{image,caption:brand("🖼️ 𝐀𝐋𝐁𝐔𝐌 𝐏𝐎𝐒𝐓\\n"+(caption||"A moment captured in style."))},{quoted:message});
 });
