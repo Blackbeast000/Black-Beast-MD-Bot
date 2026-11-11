@@ -105,7 +105,7 @@ reg("checkidch","Check a WhatsApp channel invite/link",async({sock,message,text}
 for(const [name,key,desc] of [["autotyping","autoTyping","Toggle automatic typing presence"],["autorecording","autoRecording","Toggle automatic recording presence"],["autoread","autoRead","Toggle automatic read receipts"],["autoviewstatus","autoViewStatus","Toggle automatic status viewing"],["alwaysonline","alwaysOnline","Toggle always-online presence"],["autoreact","autoReactMsg","Toggle automatic message reactions"],["anticall","antiCall","Toggle incoming-call rejection"]]){
  reg(name,desc,async({sock,message,args})=>{
   const v=String(args[0]||"").toLowerCase();if(!["on","off"].includes(v))throw new Error("Usage: ."+name+" on/off");
-  store(key,v==="on");return say(sock,message.key.remoteJid,"✅ "+name+" "+v.toUpperCase(),message);
+  store(key,v==="on");if(name==="alwaysonline")await sock.sendPresenceUpdate(v==="on"?"available":"unavailable").catch(()=>{});return say(sock,message.key.remoteJid,"✅ "+name+" "+v.toUpperCase(),message);
  });
 }
 reg("listgc","List groups the bot belongs to",async({sock,message})=>{
