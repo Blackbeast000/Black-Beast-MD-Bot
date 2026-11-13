@@ -80,7 +80,19 @@ export async function handleGroupProtection(sock,message) {
 
 export async function handleGroupAdminEvent(sock,update) {
   const jid=update?.id, action=update?.action;
-  if(!jid || !["promote","demote"].includes(action)) return;
+  if(!jid) return;
+  if(action==="add") {
+    const banned=settings.groupBans?.[jid]||[];
+    const kicked=(update.participants||[]).filter(id=>banned.includes(id));
+    if(kicked.length) {
+      try {
+        await sock.groupParticipantsUpdate(jid,kicked,"remove");
+        await sock.sendMessage(jid,{text:"🚫 Banned participant(s) were removed when they rejoined: "+kicked.map(normalizeNumber).join(", ")});
+      } catch(error) { console.log("Could not enforce group ban:",error?.message||error); }
+    }
+    return;
+  }
+  if(!["promote","demote"].includes(action)) return;
   const key=action==="promote"?"antipromote":"antidemote";
   if(!settings.groupProtection?.[jid]?.[key]) return;
   const meta=await sock.groupMetadata(jid).catch(()=>null);
