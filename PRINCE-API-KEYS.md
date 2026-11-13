@@ -6,14 +6,15 @@ These plugins are loaded automatically from `plugins/` when Prince starts.
 
 Add this Railway service variable:
 
-- `OPENAI_API_KEY` — required for `.ask`, `.ai`, `.gpt`, `.codeai`, `.codegen`, `.summarize`, `.summary`, `.tldr`, `.rewrite`, `.explain`, and the image-generation aliases such as `.imagine`, `.flux`, `.genimage`, and `.nanobananapro`.
+- `GEMINI_API_KEY` — Google AI Studio API key. It powers `.ask`, `.ai`, `.gpt`, `.chatbot`, `.codeai`, `.codegen`, `.summarize`, `.summary`, `.tldr`, `.rewrite`, `.explain`, image understanding with `.gemini-vision`, and image generation aliases such as `.imagine`, `.flux`, `.genimage`, and `.nanobananapro`.
 
-The key must belong to an OpenAI API project with API billing enabled. A ChatGPT Plus/Free subscription does not automatically provide an API key or API credits.
+Get your key from https://aistudio.google.com/app/apikey.
 
-Optional:
-- `OPENAI_MODEL` — text model override; defaults to `gpt-4o-mini`.
-- `OPENAI_IMAGE_MODEL` — image model override; defaults to `gpt-image-1`.
-- `GEMINI_API_KEY` — used by `.gemini-vision`; if absent, the command uses OpenAI vision and therefore needs `OPENAI_API_KEY`.
+Optional model overrides:
+- `GEMINI_MODEL` — text and image-understanding model; defaults to `gemini-2.5-flash`.
+- `GEMINI_IMAGE_MODEL` — image-generation model; defaults to `gemini-2.5-flash-image`.
+
+The bot's AI features now use Google Gemini only. No OpenAI API key or OpenAI model variables are needed.
 
 ## Optional search providers
 
