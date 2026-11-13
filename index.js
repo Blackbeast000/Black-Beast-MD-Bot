@@ -34,7 +34,7 @@ import {
 } from "./lib/status.js";
 
 import { handleGroupProtection, handleGroupAdminEvent, runGroupSchedules, handleDeletedMessage } from "./plugins/group/protection.js";
-import { trackGroupPresence } from "./plugins/group/extended.js";
+import { trackGroupPresence } from "./lib/group-presence.js";
 
 
 let reconnecting = false;
