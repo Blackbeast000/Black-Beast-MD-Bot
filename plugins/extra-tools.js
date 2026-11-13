@@ -6,8 +6,9 @@ import sharp from "sharp";
 import { config } from "../config.js";
 
 const exists = n => getCommands().some(c => c.name === n || c.aliases?.includes(n));
+const implementedElsewhere = new Set(["edit","readmore","botinfo"]);
 function reg(name, category, description, handler, aliases=[]) {
-  if (!exists(name) && !aliases.some(exists)) registerCommand({name,aliases,category,description},handler);
+  if (!implementedElsewhere.has(name) && !exists(name) && !aliases.some(exists)) registerCommand({name,aliases,category,description},handler);
 }
 const frame = s => "╭━━〔 ♛ 𝐏𝐑𝐈𝐍𝐂𝐄 〕━━╮\n"+String(s)+"\n\n      🥀 𓉳 𝐏𝐫𝐢𝐧𝐜𝐞 🥀\n╰━━━━━━━━━━━━━━╯";
 function unwrap(m={}) { for(let i=0;i<5;i++){const n=m.ephemeralMessage?.message||m.viewOnceMessage?.message||m.viewOnceMessageV2?.message;if(!n)break;m=n;}return m; }
