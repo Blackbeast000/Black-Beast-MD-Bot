@@ -111,6 +111,7 @@ reg("resetwarns", "Clear all warnings in this group", async c => {
   return reply(c.sock, c.message, "✅ All group warnings cleared.");
 }, { adminOnly: true });
 
+reg("setbadwords","Set this group’s blocked words (comma-separated)",async c=>{const words=c.args.join(" ").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean);if(!words.length)throw new Error("Usage: .setbadwords word1, word2, word3");settings.groupBadWords||={};settings.groupBadWords[groupKey(c.message.key.remoteJid)]=words;store();return reply(c.sock,c.message,"🛡️ Blocked words saved: "+words.join(", "));},{adminOnly:true});
 reg("autolink", "Toggle group invite-link automation: on/off", async c => {
   const v = String(c.args[0]||"").toLowerCase(); if (!["on","off"].includes(v)) throw new Error("Usage: .autolink on/off");
   settings.groupProtection ||= {}; settings.groupProtection[groupKey(c.message.key.remoteJid)] ||= {}; settings.groupProtection[groupKey(c.message.key.remoteJid)].antilink = v === "on"; store();
