@@ -1,0 +1,89 @@
+import { registerCommand, getCommands } from "../../lib/command.js";
+import { reply, getText, normalizeNumber, unwrapMessage } from "../../lib/message.js";
+import { settings, saveSettings } from "../../lib/database.js";
+
+const present = n => getCommands().some(c => c.name === n);
+const register = (name, aliases, desc) => {
+  if (!present(name)) registerCommand({name,aliases,category:"protection",description:desc,groupOnly:true,adminOnly:true}, async c => {
+    const v=String(c.args[0]||"").toLowerCase();
+    if(!["on","off"].includes(v)) throw new Error("Usage: ."+name+" on/off");
+    settings.groupProtection ||= {};
+    settings.groupProtection[c.message.key.remoteJid] ||= {};
+    settings.groupProtection[c.message.key.remoteJid][name]=v==="on";
+    saveSettings(settings);
+    return reply(c.sock,c.message,"🛡️ "+name+" is now "+v.toUpperCase()+" for this group.");
+  });
+};
+register("antilink",[],"Remove unsolicited links from non-admins");
+register("antifwd",[],"Remove forwarded messages");
+register("antibot",[],"Remove messages from detected bot accounts");
+register("antigroupmention",[],"Block mass group mentions");
+register("antispam",[],"Block repeated spam messages");
+register("antitag",[],"Block mass member tagging");
+register("antibadword",["antibadwords"],"Block words from the configured bad-word list");
+register("antipromote",[],"Notify when a member is promoted");
+register("antidemote",[],"Notify when a member is demoted");
+register("flood",[],"Block rapid message flooding");
+register("antidelete",[],"Enable delete-event logging when supported");
+register("antigroupstatus",[],"Block group invite/status links");
+
+export async function handleGroupProtection(sock,message) {
+  const jid=message?.key?.remoteJid;
+  if(!jid?.endsWith("@g.us") || message.key.fromMe || !message.message) return false;
+  const cfg=settings.groupProtection?.[jid]||{};
+  if(!Object.values(cfg).some(Boolean)) return false;
+  const meta=await sock.groupMetadata(jid).catch(()=>null);
+  if(!meta) return false;
+  const sender=message.key.participant||"";
+  const me=String(sock.user?.id||"").split(":")[0];
+  const isAdmin=(meta.participants||[]).some(p=>p.id===sender&&p.admin);
+  const botAdmin=(meta.participants||[]).some(p=>p.id===me&&p.admin);
+  if(isAdmin || !botAdmin) return false;
+  const msg=unwrapMessage(message.message);
+  const text=getText(message.message);
+  const forwarded=Object.values(msg).some(v=>v?.contextInfo?.isForwarded);
+  const mentions=Object.values(msg).flatMap(v=>v?.contextInfo?.mentionedJid||[]);
+  const url=/(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/)/i.test(text);
+  const botLike=/@bot|\[bot\]/i.test(String(message.pushName||""));
+  const words=(settings.badWords||[]).map(w=>String(w).toLowerCase()).filter(Boolean);
+  const bad=words.some(w=>text.toLowerCase().includes(w));
+  const now=Date.now();
+  settings.groupFlood ||= {};
+  const key=jid+"|"+sender;
+  const prev=settings.groupFlood[key]||[];
+  const recent=[...prev.filter(t=>now-t<8000),now];
+  settings.groupFlood[key]=recent;
+  const flood=recent.length>=6;
+  const reason=(
+    (cfg.antilink&&url) ? "Links are disabled in this group." :
+    (cfg.antigroupstatus&&/(chat\.whatsapp\.com\/|wa\.me\/channel\/)/i.test(text)) ? "Group/channel invite links are disabled." :
+    (cfg.antifwd&&forwarded) ? "Forwarded messages are disabled." :
+    (cfg.antibot&&botLike) ? "Bot accounts are not allowed." :
+    (cfg.antigroupmention&&/@all|@everyone/i.test(text)) ? "Mass group mentions are disabled." :
+    (cfg.antitag&&mentions.length>=5) ? "Mass tagging is disabled." :
+    ((cfg.antibadword||cfg.antibadwords)&&bad) ? "That word is not allowed in this group." :
+    ((cfg.antispam||cfg.flood)&&flood) ? "Please stop flooding the group." : ""
+  );
+  if(!reason) return false;
+  try { await sock.sendMessage(jid,{delete:message.key}); } catch {}
+  if(settings.groupWarnings?.[jid]?.[sender]!==undefined) {
+    settings.groupWarnings[jid][sender]=(settings.groupWarnings[jid][sender]||0)+1;
+  } else {
+    settings.groupWarnings ||= {};
+    settings.groupWarnings[jid] ||= {};
+    settings.groupWarnings[jid][sender]=(settings.groupWarnings[jid][sender]||0)+1;
+  }
+  saveSettings(settings);
+  await sock.sendMessage(jid,{text:"🛡️ Prince Protection\n@"+normalizeNumber(sender)+": "+reason+"\n⚠️ Warning: "+settings.groupWarnings[jid][sender],mentions:[sender]});
+  return true;
+}
+
+export async function handleGroupAdminEvent(sock,update) {
+  const jid=update?.id, action=update?.action;
+  if(!jid || !["promote","demote"].includes(action)) return;
+  const key=action==="promote"?"antipromote":"antidemote";
+  if(!settings.groupProtection?.[jid]?.[key]) return;
+  const meta=await sock.groupMetadata(jid).catch(()=>null);
+  const names=(update.participants||[]).map(x=>"@"+normalizeNumber(x)).join(" ");
+  await sock.sendMessage(jid,{text:"🛡️ "+(action==="promote"?"Promotion":"Demotion")+" event detected: "+names,mentions:update.participants||[]});
+}
