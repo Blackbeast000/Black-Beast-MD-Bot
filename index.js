@@ -33,6 +33,8 @@ import {
   handleStatus
 } from "./lib/status.js";
 
+import { handleGroupProtection, handleGroupAdminEvent } from "./plugins/group/protection.js";
+
 
 let reconnecting = false;
 
@@ -744,6 +746,7 @@ async function startBlackBeast() {
 
   sock.ev.on("group-participants.update", async update => {
     try {
+      await handleGroupAdminEvent(sock, update).catch(error => console.log("Group protection event error:", error?.message || error));
       const template = update.action === "add"
         ? settings.welcomeText
         : update.action === "remove"
