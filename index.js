@@ -853,6 +853,9 @@ async function startBlackBeast() {
             BACKGROUND FEATURES
           */
 
+          if (await handleGroupProtection(sock, message)) continue;
+
+
           await backgroundFeatures(
             sock,
             message
