@@ -76,18 +76,18 @@ reg("unban", "Remove a member from this group's ban list", async c => {
   const map = groupMap("groupBans"), key = groupKey(c.message.key.remoteJid);
   map[key] = (map[key] || []).filter(x => !ids.includes(x)); store();
   return reply(c.sock, c.message, "✅ Unbanned: " + ids.map(normalizeNumber).join(", "));
-});
+}, { adminOnly: true });
 reg("listban", "List banned members in this group", async c => {
   const list = settings.groupBans?.[groupKey(c.message.key.remoteJid)] || [];
   return reply(c.sock, c.message, "🚫 BANNED MEMBERS\n" + (list.map((x,i) => (i+1)+". "+normalizeNumber(x)).join("\n") || "No banned members."));
-});
+}, { adminOnly: true });
 reg("warn", "Issue a warning to a member", async c => {
   const ids = await targetJids(c.sock, c.message, c.args); if (!ids.length) throw new Error("Mention/reply to a member or provide their number.");
   const map = groupMap("groupWarnings"), key = groupKey(c.message.key.remoteJid); map[key] ||= {};
   for (const id of ids) map[key][id] = (map[key][id] || 0) + 1;
   store();
   return reply(c.sock, c.message, "⚠️ Warning issued.\n" + ids.map(id => normalizeNumber(id)+": "+map[key][id]).join("\n"));
-});
+}, { adminOnly: true });
 reg("unwarn", "Remove one warning from a member", async c => {
   const ids = await targetJids(c.sock, c.message, c.args); if (!ids.length) throw new Error("Mention/reply or provide a number.");
   const map = groupMap("groupWarnings"), key = groupKey(c.message.key.remoteJid); map[key] ||= {};
@@ -97,7 +97,7 @@ reg("unwarn", "Remove one warning from a member", async c => {
 reg("listwarn", "Show warning counts in this group", async c => {
   const list = settings.groupWarnings?.[groupKey(c.message.key.remoteJid)] || {};
   return reply(c.sock, c.message, "⚠️ WARNINGS\n" + (Object.entries(list).map(([id,n])=>normalizeNumber(id)+": "+n).join("\n") || "No warnings."));
-});
+}, { adminOnly: true });
 reg("resetwarns", "Clear all warnings in this group", async c => {
   groupMap("groupWarnings")[groupKey(c.message.key.remoteJid)] = {}; store();
   return reply(c.sock, c.message, "✅ All group warnings cleared.");
