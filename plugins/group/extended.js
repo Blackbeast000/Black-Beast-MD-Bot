@@ -70,7 +70,7 @@ reg("ban", "Ban a member from this group", async c => {
   store();
   await c.sock.groupParticipantsUpdate(c.message.key.remoteJid, ids, "remove");
   return reply(c.sock, c.message, "🚫 Banned and removed: " + ids.map(normalizeNumber).join(", "));
-});
+}, { adminOnly: true, botAdminOnly: true });
 reg("unban", "Remove a member from this group's ban list", async c => {
   const ids = await targetJids(c.sock, c.message, c.args); if (!ids.length) throw new Error("Mention/reply or provide a number.");
   const map = groupMap("groupBans"), key = groupKey(c.message.key.remoteJid);
@@ -93,7 +93,7 @@ reg("unwarn", "Remove one warning from a member", async c => {
   const map = groupMap("groupWarnings"), key = groupKey(c.message.key.remoteJid); map[key] ||= {};
   for (const id of ids) { map[key][id] = Math.max(0, (map[key][id] || 0)-1); if (!map[key][id]) delete map[key][id]; }
   store(); return reply(c.sock, c.message, "✅ Warning count updated.");
-});
+}, { adminOnly: true });
 reg("listwarn", "Show warning counts in this group", async c => {
   const list = settings.groupWarnings?.[groupKey(c.message.key.remoteJid)] || {};
   return reply(c.sock, c.message, "⚠️ WARNINGS\n" + (Object.entries(list).map(([id,n])=>normalizeNumber(id)+": "+n).join("\n") || "No warnings."));
@@ -150,7 +150,7 @@ reg("pin","Pin the replied message",async c=>{const ci=ctx(c.message);const id=c
 reg("unpin","Unpin the replied message",async c=>{const ci=ctx(c.message);const id=ci?.stanzaId;if(!id)throw new Error("Reply to the pinned message, then use .unpin.");await c.sock.sendMessage(c.message.key.remoteJid,{pin:{type:0,time:0,key:{remoteJid:c.message.key.remoteJid,id,participant:ci.participant||c.message.key.participant,fromMe:false}}},{quoted:c.message});return reply(c.sock,c.message,"📌 Unpin request sent.");},{adminOnly:true});
 reg("poll","Create a group poll: .poll Question | Option 1 | Option 2",async c=>{const parts=c.args.join(" ").split("|").map(x=>x.trim()).filter(Boolean);if(parts.length<3)throw new Error("Usage: .poll Question | Option 1 | Option 2 (up to 12 options)");if(parts.length>13)throw new Error("A poll supports at most 12 options.");return c.sock.sendMessage(c.message.key.remoteJid,{poll:{name:parts[0],values:parts.slice(1),selectableCount:1}},{quoted:c.message});});
 reg("creategc","Create a WhatsApp group",async c=>{const name=c.args.join(" ").trim();if(!name)throw new Error("Usage: .creategc Group name");const created=await c.sock.groupCreate(name,[]);return reply(c.sock,c.message,"✅ Group created: "+(created.subject||name)+"\nID: "+created.id);});
-reg("left","Leave the current group",async c=>{await c.sock.groupLeave(c.message.key.remoteJid);});
+reg("left","Leave the current group",async c=>{await c.sock.groupLeave(c.message.key.remoteJid);},{adminOnly:true});
 reg("find","Search current group members by name or number",async c=>{const q=c.args.join(" ").trim().toLowerCase();if(!q)throw new Error("Usage: .find name or number");const m=await metaOf(c.sock,c.message,c.groupMetadata);const hits=(m.participants||[]).filter(p=>normalizeNumber(p.id).includes(q)||String(p.notify||p.name||"").toLowerCase().includes(q));return reply(c.sock,c.message,"🔎 MATCHES ("+hits.length+")\n"+hits.slice(0,50).map(p=>(p.notify||normalizeNumber(p.id))+" — "+normalizeNumber(p.id)).join("\n"))});
 reg("findfriends","Find group members by name or number",async c=>{const q=c.args.join(" ").trim().toLowerCase();if(!q)throw new Error("Usage: .findfriends name or number");const m=await metaOf(c.sock,c.message,c.groupMetadata);const hits=(m.participants||[]).filter(p=>normalizeNumber(p.id).includes(q)||String(p.notify||p.name||"").toLowerCase().includes(q));return reply(c.sock,c.message,"🤝 FRIENDS FOUND ("+hits.length+")\n"+hits.slice(0,50).map(p=>(p.notify||normalizeNumber(p.id))+" — "+normalizeNumber(p.id)).join("\n"))});
 reg("listactive","Show currently active group participants known to WhatsApp",async c=>{const m=await metaOf(c.sock,c.message,c.groupMetadata);const active=(m.participants||[]).filter(p=>p.isOnline===true);return reply(c.sock,c.message,"🟢 Online participants: "+active.length+"\n"+(active.map(p=>normalizeNumber(p.id)).join("\n")||"WhatsApp does not expose reliable live presence for every group member."));});
