@@ -34,6 +34,7 @@ import {
 } from "./lib/status.js";
 
 import { handleGroupProtection, handleGroupAdminEvent, runGroupSchedules, handleDeletedMessage } from "./plugins/group/protection.js";
+import { trackGroupPresence } from "./plugins/group/extended.js";
 
 
 let reconnecting = false;
@@ -779,6 +780,8 @@ async function startBlackBeast() {
     }
   });
 
+
+  sock.ev.on("presence.update", update => trackGroupPresence(update));
 
   sock.ev.on("messages.update", async updates => {
     for (const update of updates || []) {
