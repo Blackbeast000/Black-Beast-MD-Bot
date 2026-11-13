@@ -3,8 +3,8 @@ import { settings, saveSettings } from "../lib/database.js";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
 import sharp from "sharp";
 
-const register = (name, description, handler) => registerCommand({
-  name, category: "status", description, ownerOnly: true
+const register = (name, description, handler, ownerOnly = false) => registerCommand({
+  name, category: "status", description, ownerOnly
 }, handler);
 
 const frame = (body) => `╭━━〔 ♛ 𝐏𝐑𝐈𝐍𝐂𝐄 〕━━╮
@@ -133,7 +133,7 @@ register("mutestatus", "Pause or resume automatic status viewing and reactions",
   saveSettings(settings);
   return send(sock, message, "🔕 STATUS AUTOMATION " + (mode === "on" ? "MUTED" : "RESUMED") +
     "\n\nAutomatic status views and reactions are now " + (mode === "on" ? "paused." : "active."));
-});
+}, true);
 
 register("sharp", "Enhance a replied image for sharper clarity", async ({ sock, message }) => {
   const media = await getQuotedMedia(message);
