@@ -105,7 +105,7 @@ reg("resetwarns", "Clear all warnings in this group", async c => {
 
 reg("autolink", "Toggle group invite-link automation: on/off", async c => {
   const v = String(c.args[0]||"").toLowerCase(); if (!["on","off"].includes(v)) throw new Error("Usage: .autolink on/off");
-  groupMap("groupAutoLink")[groupKey(c.message.key.remoteJid)] = v === "on"; store();
+  settings.groupProtection ||= {}; settings.groupProtection[groupKey(c.message.key.remoteJid)] ||= {}; settings.groupProtection[groupKey(c.message.key.remoteJid)].antilink = v === "on"; store();
   return reply(c.sock, c.message, "🔗 Group auto-link setting: "+v.toUpperCase());
 }, { adminOnly: true });
 reg("mtag", "Mention members in batches", async c => {
