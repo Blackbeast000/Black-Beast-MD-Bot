@@ -33,10 +33,12 @@ import {
   handleStatus
 } from "./lib/status.js";
 
-import { handleGroupProtection, handleGroupAdminEvent } from "./plugins/group/protection.js";
+import { handleGroupProtection, handleGroupAdminEvent, runGroupSchedules, handleDeletedMessage } from "./plugins/group/protection.js";
 
 
 let reconnecting = false;
+let groupScheduleTimer = null;
+let scheduledSocket = null;
 
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -675,6 +677,13 @@ async function startBlackBeast() {
   } =
     await createClient();
 
+  scheduledSocket = sock;
+  if (!groupScheduleTimer) {
+    groupScheduleTimer = setInterval(() => {
+      if (scheduledSocket) runGroupSchedules(scheduledSocket).catch(error => console.log("Group schedule error:", error?.message || error));
+    }, 30000);
+  }
+
 
   /*
     PAIRING
@@ -767,6 +776,14 @@ async function startBlackBeast() {
       }
     } catch (error) {
       console.log("⚠️ Group welcome/goodbye error:", error?.message || error);
+    }
+  });
+
+
+  sock.ev.on("messages.update", async updates => {
+    for (const update of updates || []) {
+      try { await handleDeletedMessage(sock, update); }
+      catch (error) { console.log("Delete protection error:", error?.message || error); }
     }
   });
 
