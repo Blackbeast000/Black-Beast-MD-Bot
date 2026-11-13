@@ -45,7 +45,7 @@ export async function handleGroupProtection(sock,message) {
   const mentions=Object.values(msg).flatMap(v=>v?.contextInfo?.mentionedJid||[]);
   const url=/(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/)/i.test(text);
   const botLike=/@bot|\[bot\]/i.test(String(message.pushName||""));
-  const words=(settings.badWords||[]).map(w=>String(w).toLowerCase()).filter(Boolean);
+  const words=(settings.groupBadWords?.[jid]||settings.badWords||[]).map(w=>String(w).toLowerCase()).filter(Boolean);
   const bad=words.some(w=>text.toLowerCase().includes(w));
   const now=Date.now();
   settings.groupFlood ||= {};
@@ -59,7 +59,7 @@ export async function handleGroupProtection(sock,message) {
     (cfg.antigroupstatus&&/(chat\.whatsapp\.com\/|wa\.me\/channel\/)/i.test(text)) ? "Group/channel invite links are disabled." :
     (cfg.antifwd&&forwarded) ? "Forwarded messages are disabled." :
     (cfg.antibot&&botLike) ? "Bot accounts are not allowed." :
-    (cfg.antigroupmention&&/@all|@everyone/i.test(text)) ? "Mass group mentions are disabled." :
+    (cfg.antigroupmention&&(/@all|@everyone/i.test(text)||mentions.length>=10)) ? "Mass group mentions are disabled." :
     (cfg.antitag&&mentions.length>=5) ? "Mass tagging is disabled." :
     ((cfg.antibadword||cfg.antibadwords)&&bad) ? "That word is not allowed in this group." :
     ((cfg.antispam||cfg.flood)&&flood) ? "Please stop flooding the group." : ""
