@@ -3,6 +3,13 @@ import { normalizeNumber, reply, unwrapMessage } from "../../lib/message.js";
 import { settings, saveSettings } from "../../lib/database.js";
 
 const has = name => getCommands().some(c => c.name === name);
+const groupPresence = new Map();
+export function trackGroupPresence(update) {
+  if (!update?.id?.endsWith("@g.us")) return;
+  const current = groupPresence.get(update.id) || new Map();
+  for (const [jid, presence] of Object.entries(update.presences || {})) current.set(jid, presence?.lastKnownPresence || presence?.presence || "unknown");
+  groupPresence.set(update.id, current);
+}
 const reg = (name, description, handler, opts = {}) => {
   if (!has(name)) registerCommand({ name, category: "group", description, groupOnly: true, ...opts }, handler);
 };
@@ -154,7 +161,7 @@ reg("creategc","Create a WhatsApp group",async c=>{const name=c.args.join(" ").t
 reg("left","Leave the current group",async c=>{await c.sock.groupLeave(c.message.key.remoteJid);},{adminOnly:true});
 reg("find","Search current group members by name or number",async c=>{const q=c.args.join(" ").trim().toLowerCase();if(!q)throw new Error("Usage: .find name or number");const m=await metaOf(c.sock,c.message,c.groupMetadata);const hits=(m.participants||[]).filter(p=>normalizeNumber(p.id).includes(q)||String(p.notify||p.name||"").toLowerCase().includes(q));return reply(c.sock,c.message,"🔎 MATCHES ("+hits.length+")\n"+hits.slice(0,50).map(p=>(p.notify||normalizeNumber(p.id))+" — "+normalizeNumber(p.id)).join("\n"))});
 reg("findfriends","Find group members by name or number",async c=>{const q=c.args.join(" ").trim().toLowerCase();if(!q)throw new Error("Usage: .findfriends name or number");const m=await metaOf(c.sock,c.message,c.groupMetadata);const hits=(m.participants||[]).filter(p=>normalizeNumber(p.id).includes(q)||String(p.notify||p.name||"").toLowerCase().includes(q));return reply(c.sock,c.message,"🤝 FRIENDS FOUND ("+hits.length+")\n"+hits.slice(0,50).map(p=>(p.notify||normalizeNumber(p.id))+" — "+normalizeNumber(p.id)).join("\n"))});
-reg("listactive","Show currently active group participants known to WhatsApp",async c=>{const m=await metaOf(c.sock,c.message,c.groupMetadata);const active=(m.participants||[]).filter(p=>p.isOnline===true);return reply(c.sock,c.message,"🟢 Online participants: "+active.length+"\n"+(active.map(p=>normalizeNumber(p.id)).join("\n")||"WhatsApp does not expose reliable live presence for every group member."));});
+reg("listactive","List group members whose online presence WhatsApp has shared",async c=>{const m=await metaOf(c.sock,c.message,c.groupMetadata);const live=groupPresence.get(c.message.key.remoteJid)||new Map();const active=(m.participants||[]).filter(p=>["available","composing","recording"].includes(live.get(p.id)));return reply(c.sock,c.message,"🟢 RECENTLY ACTIVE ("+active.length+")\n"+(active.map(p=>normalizeNumber(p.id)+" — "+live.get(p.id)).join("\n")||"No live presence data has been shared by WhatsApp yet."));});
 reg("mute-gc","Mute the group (admins only)",async c=>{await c.sock.groupSettingUpdate(c.message.key.remoteJid,"announcement");return reply(c.sock,c.message,"🔇 Group muted for members.");},{adminOnly:true,botAdminOnly:true});
 reg("unmute-gc","Unmute the group",async c=>{await c.sock.groupSettingUpdate(c.message.key.remoteJid,"not_announcement");return reply(c.sock,c.message,"🔊 Group unmuted.");},{adminOnly:true,botAdminOnly:true});
 reg("announcement","Send an admin announcement",async c=>{const body=c.args.join(" ").trim();if(!body)throw new Error("Usage: .announcement your message");await c.sock.groupSettingUpdate(c.message.key.remoteJid,"announcement");return reply(c.sock,c.message,"📣 Group switched to announcement-only mode.\n"+body);},{adminOnly:true,botAdminOnly:true});
