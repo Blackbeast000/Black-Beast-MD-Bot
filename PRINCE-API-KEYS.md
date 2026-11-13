@@ -2,19 +2,25 @@
 
 These plugins are loaded automatically from `plugins/` when Prince starts.
 
-## Required for AI
+## AI environment variables
 
-Add this Railway service variable:
+Add these variables in Railway:
 
-- `GEMINI_API_KEY` — Google AI Studio API key. It powers `.ask`, `.ai`, `.gpt`, `.chatbot`, `.codeai`, `.codegen`, `.summarize`, `.summary`, `.tldr`, `.rewrite`, `.explain`, image understanding with `.gemini-vision`, and image generation aliases such as `.imagine`, `.flux`, `.genimage`, and `.nanobananapro`.
-
-Get your key from https://aistudio.google.com/app/apikey.
+- `GROQ_API_KEY` — powers `.ask`, `.ai`, `.gpt`, `.chatbot`, `.codeai`, `.codegen`, `.summarize`, `.summary`, `.tldr`, `.rewrite`, `.explain`, and image understanding with `.gemini-vision` / `.vision`.
+- `POLLINATIONS_API_KEY` — powers image generation commands including `.imagine`, `.flux`, `.genimage`, and `.nanobananapro`.
 
 Optional model overrides:
-- `GEMINI_MODEL` — text and image-understanding model; defaults to `gemini-2.5-flash`.
-- `GEMINI_IMAGE_MODEL` — image-generation model; defaults to `gemini-2.5-flash-image`.
 
-The bot's AI features now use Google Gemini only. No OpenAI API key or OpenAI model variables are needed.
+- `GROQ_MODEL` — chat model; defaults to `llama-3.3-70b-versatile`.
+- `GROQ_VISION_MODEL` — vision model; defaults to `meta-llama/llama-4-scout-17b-16e-instruct`.
+- `POLLINATIONS_IMAGE_MODEL` — image model; defaults to `flux`.
+
+Get a Groq API key from https://console.groq.com/keys.
+Get a Pollinations API key from https://enter.pollinations.ai/keys.
+
+**Billing note:** Groq has a free usage tier subject to its current limits. Pollinations requires an API key and image generation may consume Pollen/credits depending on your account and model. Having an API key does not guarantee unlimited free generation; check your Pollinations balance and model permissions.
+
+No OpenAI or Gemini API key is required for Prince AI after this switch.
 
 ## Optional search providers
 
