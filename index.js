@@ -742,6 +742,32 @@ async function startBlackBeast() {
   );
 
 
+  sock.ev.on("group-participants.update", async update => {
+    try {
+      const template = update.action === "add"
+        ? settings.welcomeText
+        : update.action === "remove"
+          ? settings.goodbyeText
+          : "";
+      if (!template) return;
+      const metadata = await sock.groupMetadata(update.id).catch(() => null);
+      const groupName = metadata?.subject || "this group";
+      for (const participant of update.participants || []) {
+        const number = String(participant || "").split("@")[0];
+        const rendered = String(template)
+          .replace(/\\{user\\}/gi, "@" + number)
+          .replace(/\\{group\\}/gi, groupName);
+        await sock.sendMessage(update.id, {
+          text: formatPrinceText(rendered),
+          mentions: [participant]
+        });
+      }
+    } catch (error) {
+      console.log("⚠️ Group welcome/goodbye error:", error?.message || error);
+    }
+  });
+
+
   sock.ev.on(
     "messages.upsert",
 
