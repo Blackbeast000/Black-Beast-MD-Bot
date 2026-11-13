@@ -38,17 +38,18 @@ async function tag(sock, message, people, text) {
 }
 async function runBatch(action, context, confirmation) {
   const { sock, message, args, groupMetadata } = context;
-  if (String(args[0] || "").toLowerCase() !== "confirm") return reply(sock, message, "⚠️ This affects many members. Review the target count, then run the command again with `confirm`.\nExample: ." + context.command.name + " confirm");
   const meta = await metaOf(sock, message, groupMetadata);
   const bot = normalizeNumber(sock.user?.id || "");
   const targets = (meta.participants || []).filter(p => {
     const n = normalizeNumber(p.id);
     if (n === bot || p.admin === "superadmin") return false;
     if (action === "demote" && !p.admin) return false;
+    if (action === "promote" && p.admin) return false;
     if (action === "remove" && p.admin) return false;
     return true;
   });
   if (!targets.length) return reply(sock, message, "No eligible members found.");
+  if (String(args[0] || "").toLowerCase() !== "confirm") return reply(sock, message, "⚠️ This affects " + targets.length + " member(s).\nReview the count, then confirm with:\n." + context.command.name + " confirm");
   let done = 0, failed = 0;
   for (const p of targets) {
     try { await sock.groupParticipantsUpdate(message.key.remoteJid, [p.id], action); done++; }
