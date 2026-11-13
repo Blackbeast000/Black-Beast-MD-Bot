@@ -87,3 +87,35 @@ export async function handleGroupAdminEvent(sock,update) {
   const names=(update.participants||[]).map(x=>"@"+normalizeNumber(x)).join(" ");
   await sock.sendMessage(jid,{text:"🛡️ "+(action==="promote"?"Promotion":"Demotion")+" event detected: "+names,mentions:update.participants||[]});
 }
+
+
+export async function runGroupSchedules(sock) {
+  const schedules=settings.groupSchedules||{};
+  const now=new Date();
+  const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Lagos",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now);
+  const hm=parts.find(p=>p.type==="hour")?.value+":"+parts.find(p=>p.type==="minute")?.value;
+  const day=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(now);
+  settings.groupScheduleRuns ||= {};
+  for(const [jid,plan] of Object.entries(schedules)) {
+    for(const [kind,action] of [["open","not_announcement"],["close","announcement"]]) {
+      if(plan?.[kind]!==hm || settings.groupScheduleRuns[jid+"|"+kind]===day) continue;
+      try {
+        await sock.groupSettingUpdate(jid,action);
+        settings.groupScheduleRuns[jid+"|"+kind]=day;
+        await sock.sendMessage(jid,{text:"⏰ Prince scheduled action: group "+kind+"ed at "+hm+" (Africa/Lagos)."});
+      } catch(error) {
+        console.log("Group schedule failed:",jid,kind,error?.message||error);
+      }
+    }
+  }
+  saveSettings(settings);
+}
+
+export async function handleDeletedMessage(sock, update) {
+  const jid=update?.key?.remoteJid;
+  if(!jid?.endsWith("@g.us") || !settings.groupProtection?.[jid]?.antidelete) return;
+  const protocol=update?.update?.message?.protocolMessage;
+  if(!protocol || protocol.type!==0) return;
+  const author=protocol.key?.participant || update.key.participant || "unknown";
+  await sock.sendMessage(jid,{text:"🗑️ A message was deleted by @"+normalizeNumber(author)+". Prince detected the deletion; the original content may not be recoverable.",mentions:[author]});
+}
