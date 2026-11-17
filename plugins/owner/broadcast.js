@@ -20,6 +20,8 @@ import {
   config
 } from "../../config.js";
 
+import { settings } from "../../lib/database.js";
+
 
 const LIST_FILE =
   join(
@@ -29,36 +31,40 @@ const LIST_FILE =
 
 
 function loadList() {
+  let stored = [];
 
-  if (
-    !existsSync(
-      LIST_FILE
-    )
-  ) {
-
-    return [];
+  if (existsSync(LIST_FILE)) {
+    try {
+      const data = JSON.parse(readFileSync(LIST_FILE, "utf8"));
+      stored = Array.isArray(data) ? data : [];
+    } catch {
+      stored = [];
+    }
   }
 
+  // Migrate numbers saved by the earlier .addbroadcast handler into
+  // the same persistent list used by the real .broadcast command.
+  const legacy = Array.isArray(settings.broadcastNumbers)
+    ? settings.broadcastNumbers
+    : [];
 
-  try {
+  const merged = [...new Set(
+    [...stored, ...legacy]
+      .map(value => {
+        let number = normalizeNumber(String(value || ""));
+        if (number.startsWith("0") && number.length === 11) {
+          number = "234" + number.slice(1);
+        }
+        return number;
+      })
+      .filter(number => number.length >= 7 && number.length <= 15)
+  )];
 
-    const data =
-      JSON.parse(
-        readFileSync(
-          LIST_FILE,
-          "utf8"
-        )
-      );
-
-
-    return Array.isArray(data)
-      ? data
-      : [];
-
-  } catch {
-
-    return [];
+  if (merged.length !== stored.length || merged.some((number, index) => number !== stored[index])) {
+    saveList(merged);
   }
+
+  return merged;
 }
 
 
