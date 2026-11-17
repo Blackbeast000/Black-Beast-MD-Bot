@@ -87,24 +87,6 @@ reg("unpinchat","Unpin this chat",async({sock,message})=>{await sock.chatModify(
 reg("join","Join a WhatsApp group invite link",async({sock,message,text})=>{const code=String(text||"").match(/chat\.whatsapp\.com\/([A-Za-z0-9]+)/)?.[1];if(!code)throw new Error("Usage: .join https://chat.whatsapp.com/INVITECODE");const result=await sock.groupAcceptInvite(code);return say(sock,message.key.remoteJid,"✅ Joined group: "+result,message);});
 reg("joinch","Join a WhatsApp channel invite link",async({sock,message,text})=>{const code=String(text||"").match(/(?:whatsapp\.com\/channel\/|wa\.me\/channel\/)([A-Za-z0-9]+)/)?.[1];if(!code)throw new Error("Usage: .joinch channel invite link");if(!sock.newsletterAcceptInvite)throw new Error("This Baileys version does not expose channel invite joining.");const result=await sock.newsletterAcceptInvite(code);return say(sock,message.key.remoteJid,"✅ Channel joined: "+JSON.stringify(result),message);});
 reg("leave","Leave the current group",async({sock,message,isGroup})=>{if(!isGroup)throw new Error("Use .leave inside a group.");await sock.groupLeave(message.key.remoteJid);return say(sock,message.key.remoteJid,"👋 Left the group.",message);});
-reg("addbroadcast","Import multiple phone numbers into the saved broadcast list",async({sock,message,text})=>{
- const raw=String(text||"").replace(/^\.addbroadcast\b/i,"");
- const found=raw.split(/[\r\n,;|]+/).flatMap(part=>part.trim().split(/\s+/));
- const incoming=[...new Set(found.map(v=>v.replace(/\D/g,"")).filter(n=>n.length>=7&&n.length<=15))];
- if(!incoming.length) throw new Error("Paste numbers separated by commas, spaces or new lines. Example:\n.addbroadcast +2348012345678, +2348098765432");
- const saved=Array.isArray(settings.broadcastNumbers)?settings.broadcastNumbers:[];
- const existing=new Set(saved);
- const added=incoming.filter(n=>!existing.has(n));
- settings.broadcastNumbers=[...saved,...added];
- saveSettings(settings);
- return say(sock,message.key.remoteJid,"📒 BROADCAST LIST UPDATED\n\nNumbers detected: "+incoming.length+"\nNew numbers added: "+added.length+"\nAlready in list: "+(incoming.length-added.length)+"\nTotal saved numbers: "+settings.broadcastNumbers.length+"\n\nNo messages were sent.",message);
-});
-reg("broadcastlist","Show saved broadcast-list numbers",async({sock,message,args})=>{
- const rows=Array.isArray(settings.broadcastNumbers)?settings.broadcastNumbers:[];
- const page=Math.max(1,parseInt(args[0]||"1",10)||1),size=50,start=(page-1)*size;
- if(start>=rows.length&&rows.length) throw new Error("Page does not exist. Total pages: "+Math.ceil(rows.length/size));
- return say(sock,message.key.remoteJid,"📒 SAVED BROADCAST NUMBERS\n\nTotal: "+rows.length+"\nPage: "+page+"/"+Math.max(1,Math.ceil(rows.length/size))+"\n\n"+rows.slice(start,start+size).map(n=>"+"+n).join("\n")+(start+size<rows.length?"\n\nNext: .broadcastlist "+(page+1):""),message);
-});
 reg("broadcast2","Send text to a specific number",async({sock,message,args,text})=>{
  const n=normalizeNumber(args[0]||"");const body=args.slice(1).join(" ").trim();if(!n||!body)throw new Error("Usage: .broadcast2 234XXXXXXXXX message");
  await sock.sendMessage(jidOf(n),{text:body});return say(sock,message.key.remoteJid,"✅ Message sent to "+n,message);
