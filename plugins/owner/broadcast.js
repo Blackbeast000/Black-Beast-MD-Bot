@@ -218,60 +218,33 @@ registerCommand(
 
 
 /* SHOW LIST */
-
 registerCommand(
   {
     name: "broadcastlist",
-    aliases: [
-      "bclist"
-    ],
+    aliases: ["bclist"],
     category: "owner",
     ownerOnly: true,
-    description: "Show approved broadcast recipients"
+    description: "Show saved broadcast recipients by page"
   },
-
-  async ({
-    sock,
-    message
-  }) => {
-
-    const list =
-      loadList();
-
-
-    if (
-      !list.length
-    ) {
-
-      return reply(
-        sock,
-        message,
-        "📭 Broadcast list is empty."
-      );
+  async ({ sock, message, args }) => {
+    const list = loadList();
+    if (!list.length) {
+      return reply(sock, message, "📭 Broadcast list is empty.");
     }
 
+    const pageSize = 50;
+    const totalPages = Math.ceil(list.length / pageSize);
+    const page = Math.max(1, parseInt(args?.[0] || "1", 10) || 1);
+    if (page > totalPages) {
+      return reply(sock, message, `That page does not exist. Total pages: ${totalPages}`);
+    }
 
-    const text =
-      list
-        .map(
-          (
-            number,
-            index
-          ) =>
-            `${index + 1}. +${number}`
-        )
-        .join("\n");
-
-
-    await reply(
+    const numbers = list.slice((page - 1) * pageSize, page * pageSize);
+    const lines = numbers.map((number, index) => `${(page - 1) * pageSize + index + 1}. +${number}`);
+    return reply(
       sock,
       message,
-
-`📢 *BROADCAST LIST*
-
-${text}
-
-Total: ${list.length}`
+      `📢 BROADCAST LIST\\n\\n${lines.join("\\n")}\\n\\nPage: ${page}/${totalPages}\\nTotal numbers: ${list.length}${page < totalPages ? `\\nNext: .broadcastlist ${page + 1}` : ""}`
     );
   }
 );
