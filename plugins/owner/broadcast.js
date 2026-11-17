@@ -429,7 +429,7 @@ Add recipients first:
           jid,
 
           {
-            text
+            text: body
           }
         );
 
