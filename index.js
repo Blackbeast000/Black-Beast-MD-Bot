@@ -35,6 +35,7 @@ import {
 
 import { handleGroupProtection, handleGroupAdminEvent, runGroupSchedules, handleDeletedMessage } from "./plugins/group/protection.js";
 import { trackGroupPresence } from "./lib/group-presence.js";
+import { recordChatMessage } from "./lib/chat-history.js";
 
 
 let reconnecting = false;
@@ -678,6 +679,13 @@ async function startBlackBeast() {
   } =
     await createClient();
 
+  const originalSendMessage = sock.sendMessage.bind(sock);
+  sock.sendMessage = async (jid, payload, options) => {
+    const result = await originalSendMessage(jid, payload, options);
+    try { const bodyText = payload?.text || payload?.caption || ""; if (jid?.endsWith("@s.whatsapp.net") && result?.key?.id) recordChatMessage({ jid, direction: "sent", timestamp: Date.now(), id: result.key.id, text: bodyText }); }
+    catch (error) { console.log("History outgoing log error:", error?.message || error); }
+    return result;
+  };
   scheduledSocket = sock;
   if (!groupScheduleTimer) {
     groupScheduleTimer = setInterval(() => {
@@ -818,6 +826,15 @@ async function startBlackBeast() {
       ) {
 
         try {
+
+          try {
+            const remoteJid = message.key?.remoteJid || "";
+            if (remoteJid.endsWith("@s.whatsapp.net") && message.key?.id) {
+              const body = message.message || {};
+              const bodyText = body.conversation || body.extendedTextMessage?.text || body.imageMessage?.caption || body.videoMessage?.caption || body.documentMessage?.caption || "";
+              recordChatMessage({ jid: remoteJid, direction: message.key.fromMe ? "sent" : "received", timestamp: Number(message.messageTimestamp || Math.floor(Date.now()/1000))*1000, id: message.key.id, text: bodyText });
+            }
+          } catch (error) { console.log("History incoming log error:", error?.message || error); }
 
           /*
             SKIP EMPTY EVENTS
