@@ -244,7 +244,7 @@ registerCommand(
     return reply(
       sock,
       message,
-      `📢 BROADCAST LIST\\n\\n${lines.join("\\n")}\\n\\nPage: ${page}/${totalPages}\\nTotal numbers: ${list.length}${page < totalPages ? `\\nNext: .broadcastlist ${page + 1}` : ""}`
+      `📢 BROADCAST LIST\n\n${lines.join("\n")}\n\nPage: ${page}/${totalPages}\nTotal numbers: ${list.length}${page < totalPages ? `\nNext: .broadcastlist ${page + 1}` : ""}`
     );
   }
 );
