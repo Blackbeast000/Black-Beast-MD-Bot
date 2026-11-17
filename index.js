@@ -834,6 +834,12 @@ async function startBlackBeast() {
               const body = message.message || {};
               const bodyText = body.conversation || body.extendedTextMessage?.text || body.imageMessage?.caption || body.videoMessage?.caption || body.documentMessage?.caption || "";
               recordChatMessage({ jid: remoteJid, direction: message.key.fromMe ? "sent" : "received", timestamp: Number(message.messageTimestamp || Math.floor(Date.now()/1000))*1000, id: message.key.id, text: bodyText });
+              if (!message.key.fromMe && /^(stop|unsubscribe|opt out)$/i.test(String(bodyText).trim())) {
+                const number = remoteJid.split("@")[0].replace(/[^0-9]/g, "");
+                settings.bulkOptIns = (settings.bulkOptIns || []).filter(value => value !== number);
+                saveSettings(settings);
+                await sock.sendMessage(remoteJid, { text: "You have been opted out of Prince bulk messages. No further bulk messages will be sent to this number." });
+              }
             }
           } catch (error) { console.log("History incoming log error:", error?.message || error); }
 
