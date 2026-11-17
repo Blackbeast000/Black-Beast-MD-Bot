@@ -89,7 +89,7 @@ reg("joinch","Join a WhatsApp channel invite link",async({sock,message,text})=>{
 reg("leave","Leave the current group",async({sock,message,isGroup})=>{if(!isGroup)throw new Error("Use .leave inside a group.");await sock.groupLeave(message.key.remoteJid);return say(sock,message.key.remoteJid,"👋 Left the group.",message);});
 reg("addbroadcast","Import multiple phone numbers into the saved broadcast list",async({sock,message,text})=>{
  const raw=String(text||"").replace(/^\.addbroadcast\b/i,"");
- const found=raw.split(/[\\r\\n,;|]+/).flatMap(part=>part.trim().split(/\\s+/));
+ const found=raw.split(/[\r\n,;|]+/).flatMap(part=>part.trim().split(/\s+/));
  const incoming=[...new Set(found.map(v=>v.replace(/\\D/g,"")).filter(n=>n.length>=7&&n.length<=15))];
  if(!incoming.length) throw new Error("Paste numbers separated by commas, spaces or new lines. Example:\n.addbroadcast +2348012345678, +2348098765432");
  const saved=Array.isArray(settings.broadcastNumbers)?settings.broadcastNumbers:[];
