@@ -597,6 +597,10 @@ async function handleCommand(
 
       sock: commandSock,
 
+      // Raw socket is available only for commands that deliberately need
+      // to send unformatted recipient content, such as .broadcast.
+      rawSock: sock,
+
       message,
 
       args,
