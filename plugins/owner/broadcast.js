@@ -104,66 +104,43 @@ function sleep(ms) {
 }
 
 
-/* ADD NUMBER */
-
+/* ADD MANY NUMBERS
+   Accepts spaces, commas, semicolons, pipes, or new lines.
+   The saved recipient list has no fixed count limit.
+*/
 registerCommand(
   {
     name: "addbroadcast",
     category: "owner",
     ownerOnly: true,
-    description: "Add an approved broadcast recipient"
+    description: "Add many approved recipients at once"
   },
+  async ({ sock, message, text }) => {
+    const raw = String(text || "").trim().replace(/^\\S+\\s*/, "");
+    const incoming = [...new Set(
+      raw.split(/[\\s,;|]+/)
+        .map(value => {
+          let number = normalizeNumber(value);
+          if (number.startsWith("0") && number.length === 11) number = "234" + number.slice(1);
+          return number;
+        })
+        .filter(number => number.length >= 7 && number.length <= 15)
+    )];
 
-  async ({
-    sock,
-    message,
-    args
-  }) => {
-
-    const number =
-      normalizeNumber(
-        args[0] || ""
-      );
-
-
-    if (
-      number.length < 7
-    ) {
-
-      return reply(
-        sock,
-        message,
-        "Usage: .addbroadcast 23480XXXXXXXX"
-      );
+    if (!incoming.length) {
+      return reply(sock, message, "Paste many numbers after the command, separated by spaces, commas, or new lines. Example:\\n.addbroadcast +2348012345678, +2348098765432");
     }
 
+    const list = loadList();
+    const existing = new Set(list);
+    const added = incoming.filter(number => !existing.has(number));
+    const merged = [...list, ...added];
+    saveList(merged);
 
-    const list =
-      loadList();
-
-
-    if (
-      list.includes(number)
-    ) {
-
-      return reply(
-        sock,
-        message,
-        "ℹ️ That number is already on the broadcast list."
-      );
-    }
-
-
-    list.push(number);
-
-    saveList(list);
-
-
-    await reply(
+    return reply(
       sock,
       message,
-
-      `✅ Added +${number}\n\n📢 Broadcast list: ${list.length}`
+      `📒 BROADCAST LIST UPDATED\\n\\nNumbers detected: ${incoming.length}\\nNew numbers added: ${added.length}\\nDuplicates skipped: ${incoming.length - added.length}\\nTotal saved: ${merged.length}\\n\\nNo messages were sent.`
     );
   }
 );
@@ -358,20 +335,23 @@ registerCommand(
     ],
     category: "owner",
     ownerOnly: true,
-    description: "Send to approved broadcast recipients"
+    description: "Send plain-text message to approved broadcast recipients"
   },
 
   async ({
     sock,
+    rawSock,
     message,
-    args
+    text
   }) => {
 
-    const text =
-      args.join(" ").trim();
+    // Remove only the command word; preserve the exact message body,
+    // including punctuation and line breaks.
+    const body =
+      String(text || "").trim().replace(/^\\S+\\s*/, "").trim();
 
 
-    if (!text) {
+    if (!body) {
 
       return reply(
         sock,
@@ -444,7 +424,7 @@ Add recipients first:
         }
 
 
-        await sock.sendMessage(
+        await (rawSock || sock).sendMessage(
           check[0].jid ||
           jid,
 
