@@ -813,7 +813,8 @@ async function startBlackBeast() {
 
 
       if (
-        event.type !== "notify"
+        event.type !== "notify" &&
+        event.type !== "append"
       ) {
 
         return;
