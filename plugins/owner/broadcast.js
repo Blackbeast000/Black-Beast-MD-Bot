@@ -116,9 +116,9 @@ registerCommand(
     description: "Add many approved recipients at once"
   },
   async ({ sock, message, text }) => {
-    const raw = String(text || "").trim().replace(/^\\S+\\s*/, "");
+    const raw = String(text || "").trim().replace(/^\S+\s*/, "");
     const incoming = [...new Set(
-      raw.split(/[\\s,;|]+/)
+      raw.split(/[\s,;|]+/)
         .map(value => {
           let number = normalizeNumber(value);
           if (number.startsWith("0") && number.length === 11) number = "234" + number.slice(1);
@@ -128,7 +128,7 @@ registerCommand(
     )];
 
     if (!incoming.length) {
-      return reply(sock, message, "Paste many numbers after the command, separated by spaces, commas, or new lines. Example:\\n.addbroadcast +2348012345678, +2348098765432");
+      return reply(sock, message, "Paste many numbers after the command, separated by spaces, commas, or new lines. Example:\n.addbroadcast +2348012345678, +2348098765432");
     }
 
     const list = loadList();
@@ -140,7 +140,7 @@ registerCommand(
     return reply(
       sock,
       message,
-      `📒 BROADCAST LIST UPDATED\\n\\nNumbers detected: ${incoming.length}\\nNew numbers added: ${added.length}\\nDuplicates skipped: ${incoming.length - added.length}\\nTotal saved: ${merged.length}\\n\\nNo messages were sent.`
+      `📒 BROADCAST LIST UPDATED\n\nNumbers detected: ${incoming.length}\nNew numbers added: ${added.length}\nDuplicates skipped: ${incoming.length - added.length}\nTotal saved: ${merged.length}\n\nNo messages were sent.`
     );
   }
 );
@@ -348,7 +348,7 @@ registerCommand(
     // Remove only the command word; preserve the exact message body,
     // including punctuation and line breaks.
     const body =
-      String(text || "").trim().replace(/^\\S+\\s*/, "").trim();
+      String(text || "").trim().replace(/^\S+\s*/, "").trim();
 
 
     if (!body) {
