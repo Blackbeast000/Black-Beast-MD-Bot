@@ -36,6 +36,7 @@ import {
 import { handleGroupProtection, handleGroupAdminEvent, runGroupSchedules, handleDeletedMessage } from "./plugins/group/protection.js";
 import { trackGroupPresence } from "./lib/group-presence.js";
 import { recordChatMessage } from "./lib/chat-history.js";
+import { addChattedJid, addSavedContact, importHistorySync } from "./lib/contact-directory.js";
 
 
 let reconnecting = false;
@@ -686,6 +687,33 @@ async function startBlackBeast() {
     catch (error) { console.log("History outgoing log error:", error?.message || error); }
     return result;
   };
+  // Build a durable index of direct WhatsApp contacts and private chats.
+  const contactRows = value => Array.isArray(value) ? value : Array.isArray(value?.contacts) ? value.contacts : [];
+  const chatRows = value => Array.isArray(value) ? value : Array.isArray(value?.chats) ? value.chats : [];
+  sock.ev.on("messaging-history.set", payload => {
+    try {
+      const counts = importHistorySync(payload || {});
+      console.log("📒 WhatsApp history indexed:", counts);
+    } catch (error) {
+      console.log("Contact history sync error:", error?.message || error);
+    }
+  });
+  sock.ev.on("contacts.set", payload => {
+    for (const contact of contactRows(payload)) addSavedContact(contact);
+  });
+  sock.ev.on("contacts.upsert", payload => {
+    for (const contact of contactRows(payload)) addSavedContact(contact);
+  });
+  sock.ev.on("contacts.update", payload => {
+    for (const contact of contactRows(payload)) addSavedContact(contact);
+  });
+  sock.ev.on("chats.set", payload => {
+    for (const chat of chatRows(payload)) addChattedJid(chat?.id || chat?.jid, Number(chat?.conversationTimestamp || 0) * 1000 || Date.now());
+  });
+  sock.ev.on("chats.upsert", payload => {
+    for (const chat of chatRows(payload)) addChattedJid(chat?.id || chat?.jid, Number(chat?.conversationTimestamp || 0) * 1000 || Date.now());
+  });
+
   scheduledSocket = sock;
   if (!groupScheduleTimer) {
     groupScheduleTimer = setInterval(() => {
@@ -833,7 +861,9 @@ async function startBlackBeast() {
             if (remoteJid.endsWith("@s.whatsapp.net") && message.key?.id) {
               const body = message.message || {};
               const bodyText = body.conversation || body.extendedTextMessage?.text || body.imageMessage?.caption || body.videoMessage?.caption || body.documentMessage?.caption || "";
-              recordChatMessage({ jid: remoteJid, direction: message.key.fromMe ? "sent" : "received", timestamp: Number(message.messageTimestamp || Math.floor(Date.now()/1000))*1000, id: message.key.id, text: bodyText });
+              const messageTime = Number(message.messageTimestamp || Math.floor(Date.now()/1000))*1000;
+              addChattedJid(remoteJid, messageTime);
+              recordChatMessage({ jid: remoteJid, direction: message.key.fromMe ? "sent" : "received", timestamp: messageTime, id: message.key.id, text: bodyText });
               if (!message.key.fromMe && /^(stop|unsubscribe|opt out)$/i.test(String(bodyText).trim())) {
                 const number = remoteJid.split("@")[0].replace(/[^0-9]/g, "");
                 settings.bulkOptIns = (settings.bulkOptIns || []).filter(value => value !== number);
