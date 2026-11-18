@@ -304,16 +304,70 @@ Use:
 );
 
 
-/* TEMPORARILY DISABLED: prevent further accidental sends while debugging */
+/* SEND BROADCAST — message body only, one execution per WhatsApp message ID */
+const processedBroadcastIds = new Set();
+
 registerCommand(
   {
     name: "broadcast",
     aliases: ["bc"],
     category: "owner",
     ownerOnly: true,
-    description: "Temporarily disabled while broadcast sending is being fixed"
+    description: "Send plain-text message to approved broadcast recipients"
   },
-  async ({ sock, message }) => {
-    return reply(sock, message, "⚠️ Broadcast is temporarily disabled. It will be re-enabled after the command parsing and duplicate-send issue is fixed.");
+  async ({ sock, rawSock, message, args }) => {
+    const messageId = message?.key?.id;
+    if (messageId && processedBroadcastIds.has(messageId)) {
+      return;
+    }
+    if (messageId) {
+      processedBroadcastIds.add(messageId);
+      if (processedBroadcastIds.size > 5000) {
+        const oldest = processedBroadcastIds.values().next().value;
+        processedBroadcastIds.delete(oldest);
+      }
+    }
+
+    // args are parsed by the central command dispatcher after the command word.
+    // Therefore recipients get ONLY the user's message, never ".broadcast".
+    const body = Array.isArray(args) ? args.join(" ").trim() : "";
+
+    if (!body) {
+      return reply(sock, message, "Usage: .broadcast Your message here");
+    }
+
+    const list = loadList();
+    if (!list.length) {
+      return reply(sock, message, "❌ Broadcast list is empty. Add recipients first with .addbroadcast");
+    }
+
+    await reply(sock, message, `📢 Starting broadcast to ${list.length} approved recipient(s)...`);
+
+    let sent = 0;
+    let failed = 0;
+
+    for (const number of list) {
+      try {
+        const check = await sock.onWhatsApp(number);
+        if (!check?.[0]?.exists) {
+          failed++;
+          continue;
+        }
+
+        await (rawSock || sock).sendMessage(check[0].jid || `${number}@s.whatsapp.net`, { text: body });
+        sent++;
+      } catch (error) {
+        console.log(`Broadcast failed for ${number}:`, error?.message || error);
+        failed++;
+      }
+
+      await sleep(4000 + Math.floor(Math.random() * 3000));
+    }
+
+    await reply(sock, message, `✅ BROADCAST COMPLETE
+
+Sent: ${sent}
+Failed: ${failed}
+Total: ${list.length}`);
   }
 );
