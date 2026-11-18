@@ -326,8 +326,10 @@ registerCommand(
 
     // Remove only the command word; preserve the exact message body,
     // including punctuation and line breaks.
-    const body =
-      String(text || "").trim().replace(/^\S+\s*/, "").trim();
+    const commandText = String(text || "").trim();
+    const body = commandText
+      .replace(/^\\.broadcast\\b/i, "")
+      .trim();
 
 
     if (!body) {
