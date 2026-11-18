@@ -304,158 +304,16 @@ Use:
 );
 
 
-/* SEND BROADCAST */
-
+/* TEMPORARILY DISABLED: prevent further accidental sends while debugging */
 registerCommand(
   {
     name: "broadcast",
-    aliases: [
-      "bc"
-    ],
+    aliases: ["bc"],
     category: "owner",
     ownerOnly: true,
-    description: "Send plain-text message to approved broadcast recipients"
+    description: "Temporarily disabled while broadcast sending is being fixed"
   },
-
-  async ({
-    sock,
-    rawSock,
-    message,
-    text
-  }) => {
-
-    // Remove only the command word; preserve the exact message body,
-    // including punctuation and line breaks.
-    const commandText = String(text || "").trim();
-    const body = commandText
-      .replace(/^\\.broadcast\\b/i, "")
-      .trim();
-
-
-    if (!body) {
-
-      return reply(
-        sock,
-        message,
-
-`Usage:
-
-.broadcast Your message here`
-      );
-    }
-
-
-    const list =
-      loadList();
-
-
-    if (
-      !list.length
-    ) {
-
-      return reply(
-        sock,
-        message,
-
-`❌ Broadcast list is empty.
-
-Add recipients first:
-
-.addbroadcast 23480XXXXXXXX`
-      );
-    }
-
-
-    await reply(
-      sock,
-      message,
-
-      `📢 Starting broadcast to ${list.length} approved recipient(s)...`
-    );
-
-
-    let sent = 0;
-    let failed = 0;
-
-
-    for (
-      const number
-      of list
-    ) {
-
-      const jid =
-        `${number}@s.whatsapp.net`;
-
-
-      try {
-
-        const check =
-          await sock.onWhatsApp(
-            number
-          );
-
-
-        if (
-          !check?.[0]?.exists
-        ) {
-
-          failed++;
-
-          continue;
-        }
-
-
-        await (rawSock || sock).sendMessage(
-          check[0].jid ||
-          jid,
-
-          {
-            text: body
-          }
-        );
-
-
-        sent++;
-
-
-      } catch (error) {
-
-        console.log(
-          `Broadcast failed for ${number}:`,
-          error?.message ||
-          error
-        );
-
-
-        failed++;
-      }
-
-
-      /*
-        Delay between recipients.
-        Don't remove this.
-      */
-
-      await sleep(
-        4000 +
-        Math.floor(
-          Math.random() *
-          3000
-        )
-      );
-
-    }
-
-
-    await reply(
-      sock,
-      message,
-
-`✅ *BROADCAST COMPLETE*
-
-Sent: ${sent}
-Failed: ${failed}
-Total: ${list.length}`
-    );
+  async ({ sock, message }) => {
+    return reply(sock, message, "⚠️ Broadcast is temporarily disabled. It will be re-enabled after the command parsing and duplicate-send issue is fixed.");
   }
 );
