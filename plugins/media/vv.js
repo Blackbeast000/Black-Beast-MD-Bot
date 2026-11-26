@@ -17,27 +17,23 @@ import {
 
 
 function getContext(message) {
+  const msg = unwrapMessage(message.message);
+  const seen = new Set();
 
-  const msg =
-    unwrapMessage(
-      message.message
-    );
+  function findContext(value, depth = 0) {
+    if (!value || typeof value !== "object" || depth > 6 || seen.has(value)) return null;
+    seen.add(value);
 
-  for (
-    const value of Object.values(msg)
-  ) {
+    if (value.contextInfo) return value.contextInfo;
 
-    if (
-      value &&
-      typeof value === "object" &&
-      value.contextInfo
-    ) {
-
-      return value.contextInfo;
+    for (const child of Object.values(value)) {
+      const found = findContext(child, depth + 1);
+      if (found) return found;
     }
+    return null;
   }
 
-  return null;
+  return findContext(msg);
 }
 
 
@@ -186,7 +182,7 @@ function detectMedia(message) {
 registerCommand(
   {
     name: "ok",
-
+    aliases: ["vv"],
     category: "media",
 
     description:
@@ -270,10 +266,18 @@ registerCommand(
 
     } catch (error) {
 
-      console.log(
-        "❌ OK download error:",
-        error
-      );
+      console.log("❌ OK/VV download error:", error?.message || error);
+      console.log("Quoted message media diagnostics:", {
+        quotedKeys: Object.keys(quoted.message || {}),
+        image: Boolean(quoted.message?.imageMessage),
+        video: Boolean(quoted.message?.videoMessage),
+        audio: Boolean(quoted.message?.audioMessage),
+        sticker: Boolean(quoted.message?.stickerMessage),
+        document: Boolean(quoted.message?.documentMessage),
+        imageKeys: Object.keys(quoted.message?.imageMessage || {}),
+        videoKeys: Object.keys(quoted.message?.videoMessage || {}),
+        contextKeys: Object.keys(getContext(message) || {})
+      });
 
 
       return reply(
