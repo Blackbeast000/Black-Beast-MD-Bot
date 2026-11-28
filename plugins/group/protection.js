@@ -35,15 +35,18 @@ export async function handleGroupProtection(sock,message) {
   const meta=await sock.groupMetadata(jid).catch(()=>null);
   if(!meta) return false;
   const sender=message.key.participant||"";
-  const me=normalizeNumber(sock.user?.id||"");
-  const isAdmin=(meta.participants||[]).some(p=>normalizeNumber(p.id)===normalizeNumber(sender)&&p.admin);
-  const botAdmin=(meta.participants||[]).some(p=>normalizeNumber(p.id)===me&&p.admin);
+  const ownerNumber="2348039598208";
+  const idsOf=value=>[value?.id,value?.jid,value?.phoneNumber,value?.lid].filter(Boolean).map(normalizeNumber).filter(Boolean);
+  const senderIds=idsOf({id:sender});
+  const botIds=[sock.user?.id,sock.user?.lid,sock.user?.phoneNumber,sock.user?.jid].filter(Boolean).map(normalizeNumber).filter(Boolean);
+  const isAdmin=(meta.participants||[]).some(participant=>participant.admin&&idsOf(participant).some(id=>senderIds.includes(id)))||senderIds.includes(ownerNumber);
+  const botAdmin=(meta.participants||[]).some(participant=>participant.admin&&idsOf(participant).some(id=>botIds.includes(id)));
   if(isAdmin || !botAdmin) return false;
   const msg=unwrapMessage(message.message);
   const text=getText(message.message);
   const forwarded=Object.values(msg).some(v=>v?.contextInfo?.isForwarded);
   const mentions=Object.values(msg).flatMap(v=>v?.contextInfo?.mentionedJid||[]);
-  const url=/(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/)/i.test(text);
+  const url=/(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/|t\.me\/|telegram\.me\/|bit\.ly\/|tinyurl\.com\/|(?:^|[\s(/[{"'])[a-z0-9][a-z0-9-]{0,62}\.(?:com|net|org|io|co|me|info|biz|xyz|app|dev|ng|uk|site|online|store|link|live|tech|ai|gg|tv|edu|gov)(?:\/[\w\-._~:/?#[\]@!  const url=/(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/)/i.test(text);'()*+,;=%]*)?(?=$|[\s)\]}>'",!?])/i.test(text);
   const botLike=/@bot|\[bot\]/i.test(String(message.pushName||""));
   const words=(settings.groupBadWords?.[jid]||settings.badWords||[]).map(w=>String(w).toLowerCase()).filter(Boolean);
   const bad=words.some(w=>text.toLowerCase().includes(w));
@@ -65,7 +68,13 @@ export async function handleGroupProtection(sock,message) {
     ((cfg.antispam||cfg.flood)&&flood) ? "Please stop flooding the group." : ""
   );
   if(!reason) return false;
-  try { await sock.sendMessage(jid,{delete:message.key}); } catch {}
+  let removed=false;
+  try {
+    await sock.sendMessage(jid,{delete:message.key});
+    removed=true;
+  } catch(error) {
+    console.log("Group protection deletion failed:",error?.message||error);
+  }
   if(settings.groupWarnings?.[jid]?.[sender]!==undefined) {
     settings.groupWarnings[jid][sender]=(settings.groupWarnings[jid][sender]||0)+1;
   } else {
@@ -74,7 +83,7 @@ export async function handleGroupProtection(sock,message) {
     settings.groupWarnings[jid][sender]=(settings.groupWarnings[jid][sender]||0)+1;
   }
   saveSettings(settings);
-  await sock.sendMessage(jid,{text:"🛡️ Prince Protection\n@"+normalizeNumber(sender)+": "+reason+"\n⚠️ Warning: "+settings.groupWarnings[jid][sender],mentions:[sender]});
+  await sock.sendMessage(jid,{text:"🛡️ Prince Protection\n@"+normalizeNumber(sender)+": "+reason+"\n"+(removed?"🗑️ Message removed.":"⚠️ I couldn't delete that message. Please make me a group admin.")+"\n⚠️ Warning: "+settings.groupWarnings[jid][sender],mentions:[sender]});
   return true;
 }
 
