@@ -46,7 +46,7 @@ export async function handleGroupProtection(sock,message) {
   const text=getText(message.message);
   const forwarded=Object.values(msg).some(v=>v?.contextInfo?.isForwarded);
   const mentions=Object.values(msg).flatMap(v=>v?.contextInfo?.mentionedJid||[]);
-  const url=/(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/|t\.me\/|telegram\.me\/|bit\.ly\/|tinyurl\.com\/|(?:^|[\s(/[{"'])[a-z0-9][a-z0-9-]{0,62}\.(?:com|net|org|io|co|me|info|biz|xyz|app|dev|ng|uk|site|online|store|link|live|tech|ai|gg|tv|edu|gov)(?:\/[\w\-._~:/?#[\]@!  const url=/(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/)/i.test(text);'()*+,;=%]*)?(?=$|[\s)\]}>'",!?])/i.test(text);
+  const url=/(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/|t\.me\/|telegram\.me\/|bit\.ly\/|tinyurl\.com\/|\b[a-z0-9][a-z0-9-]*\.(com|net|org|io|co|me|info|biz|xyz|app|dev|ng|uk|site|online|store|link|live|tech|ai|gg|tv|edu|gov)\b)/i.test(text);
   const botLike=/@bot|\[bot\]/i.test(String(message.pushName||""));
   const words=(settings.groupBadWords?.[jid]||settings.badWords||[]).map(w=>String(w).toLowerCase()).filter(Boolean);
   const bad=words.some(w=>text.toLowerCase().includes(w));
