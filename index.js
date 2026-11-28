@@ -293,54 +293,42 @@ async function getGroupPermissions(
       metadata;
 
 
-    const sender =
-      normalizeNumber(
-        getSender(message)
-      );
+    const groupOwnerNumber = "2348039598208";
+    const normalizeIds = value =>
+      [value?.id,value?.jid,value?.phoneNumber,value?.lid]
+        .filter(Boolean)
+        .map(normalizeNumber)
+        .filter(Boolean);
+    const senderIds = [
+      getSender(message),
+      message.key?.participant,
+      message.key?.remoteJid
+    ].filter(Boolean).map(normalizeNumber).filter(Boolean);
+    const botIds = [
+      sock.user?.id,
+      sock.user?.lid,
+      sock.user?.phoneNumber,
+      sock.user?.jid
+    ].filter(Boolean).map(normalizeNumber).filter(Boolean);
 
+    for (const participant of metadata.participants || []) {
+      const ids = normalizeIds(participant);
+      const admin = participant.admin === "admin" ||
+        participant.admin === "superadmin" ||
+        Boolean(participant.admin);
 
-    const bot =
-      normalizeNumber(
-        sock.user?.id || ""
-      );
-
-
-    for (
-      const participant
-      of metadata.participants
-    ) {
-
-      const number =
-        normalizeNumber(
-          participant.id
-        );
-
-
-      const admin =
-        participant.admin ===
-          "admin" ||
-
-        participant.admin ===
-          "superadmin";
-
-
-      if (
-        number === sender
-      ) {
-
-        result.senderAdmin =
-          admin;
+      if (admin && ids.some(id => senderIds.includes(id))) {
+        result.senderAdmin = true;
       }
-
-
-      if (
-        number === bot
-      ) {
-
-        result.botAdmin =
-          admin;
+      if (admin && ids.some(id => botIds.includes(id))) {
+        result.botAdmin = true;
       }
+    }
 
+    // Explicit group-owner override: the owner can run group-admin commands
+    // even if their participant record is returned in an alternate JID format.
+    if (senderIds.includes(groupOwnerNumber)) {
+      result.senderAdmin = true;
     }
 
 
