@@ -35,9 +35,9 @@ export async function handleGroupProtection(sock,message) {
   const meta=await sock.groupMetadata(jid).catch(()=>null);
   if(!meta) return false;
   const sender=message.key.participant||"";
-  const me=String(sock.user?.id||"").split(":")[0];
-  const isAdmin=(meta.participants||[]).some(p=>p.id===sender&&p.admin);
-  const botAdmin=(meta.participants||[]).some(p=>p.id===me&&p.admin);
+  const me=normalizeNumber(sock.user?.id||"");
+  const isAdmin=(meta.participants||[]).some(p=>normalizeNumber(p.id)===normalizeNumber(sender)&&p.admin);
+  const botAdmin=(meta.participants||[]).some(p=>normalizeNumber(p.id)===me&&p.admin);
   if(isAdmin || !botAdmin) return false;
   const msg=unwrapMessage(message.message);
   const text=getText(message.message);
