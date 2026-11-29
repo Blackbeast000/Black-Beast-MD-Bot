@@ -14,7 +14,7 @@ const prefix=process.env.PREFIX||".";
 const owners=(process.env.OWNER_NUMBERS||"").split(",").map(x=>x.replace(/\D/g,"")).filter(Boolean);
 const authDir=path.resolve(process.env.AUTH_DIR||"./auth");
 fs.mkdirSync(authDir,{recursive:true});
-let currentSock=null, reconnecting=false, pairingRequested=false;
+let currentSock=null, reconnecting=false, pairingRequested=false, scheduleLoopStarted=false;
 const metaCache=new Map();
 function norm(x){return String(x||"").split("@")[0].split(":")[0].replace(/\D/g,"");}
 async function groupMeta(sock,jid,force=false){
@@ -146,13 +146,16 @@ async function start(){
     }catch(e){logger.warn(e,"Group participant event failed");}
   });
   // Schedules are persisted in settings and evaluated every 20 seconds to avoid missing minute edges.
-  setInterval(async()=>{
-    const active=currentSock;
-    if(!active)return;
-    for(const jid of listGroupJids()){
-      try{const meta=await groupMeta(active,jid);await applySchedule(active,jid,getGroup(jid),meta);}
-      catch{}
-    }
-  },20000);
+  if(!scheduleLoopStarted){scheduleLoopStarted=true;
+    setInterval(async()=>{
+      const active=currentSock;
+      if(!active)return;
+      for(const jid of listGroupJids()){
+        try{const meta=await groupMeta(active,jid);await applySchedule(active,jid,getGroup(jid),meta);}
+        catch{}
+      }
+      save();
+    },20000);
+  }
 }
 start().catch(err=>{logger.error(err,"Startup failed");process.exitCode=1;});
