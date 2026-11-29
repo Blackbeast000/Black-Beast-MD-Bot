@@ -43,7 +43,7 @@ export async function executeCommand(ctx) {
   const adminsNorm = admins.map(x => String(x).split("@")[0].split(":")[0]);
   const senderNorm = String(sender).split("@")[0].split(":")[0];
   const ownerJids = ownerNumbers.map(jidFromNumber);
-  const protectedIds = [...ownerJids, self, ...admins].filter(Boolean);
+  const protectedIds = [...ownerJids, self].filter(Boolean);
   const safeTargets = targets.filter(t => !protectedIds.includes(t) && !adminsNorm.includes(String(t).split("@")[0].split(":")[0]));
   const send = (t, mentions = []) => reply(sock, jid, message, t, mentions);
   const requireTarget = () => target || "";
@@ -100,7 +100,7 @@ export async function executeCommand(ctx) {
     case "demote": {
       if (!botAdmin) return send(short.botAdmin);
       if (!targets.length) return send("⌨️ .demote @admin");
-      try { await sock.groupParticipantsUpdate(jid, safeTargets, "demote"); return send("⬇️ 𝙳𝙴𝙼𝙾𝚃𝙴𝙳"); } catch { return send(short.error); }
+      const demoteTargets = targets.filter(x => !protectedIds.includes(x) && x !== sender); if (!demoteTargets.length) return send("⚠️ 𝙽𝙾 𝚂𝙰𝙵𝙴 𝙰𝙳𝙼𝙸𝙽"); try { await sock.groupParticipantsUpdate(jid, demoteTargets, "demote"); return send("⬇️ 𝙳𝙴𝙼𝙾𝚃𝙴𝙳"); } catch { return send(short.error); }
     }
     case "promoteall": {
       if (!botAdmin) return send(short.botAdmin);
@@ -130,6 +130,7 @@ export async function executeCommand(ctx) {
     }
     case "ban": {
       if (!target) return send("⌨️ .ban @member");
+      if (admins.includes(target) || protectedIds.includes(target)) return send("🔒 𝙰𝙳𝙼𝙸𝙽 𝙿𝚁𝙾𝚃𝙴𝙲𝚃𝙴𝙳");
       ban(jid, target);
       if (botAdmin) await sock.groupParticipantsUpdate(jid, [target], "remove").catch(() => {});
       return send("⛔ 𝙱𝙰𝙽𝙽𝙴𝙳");
