@@ -20,8 +20,18 @@ const memberIds = (meta) => (meta?.participants || []).map(p => p.id || p.jid ||
 const isBotId = (sock, jid) => [sock.user?.id, sock.user?.lid].filter(Boolean).some(x => String(x).split("@")[0].split(":")[0] === String(jid).split("@")[0].split(":")[0]);
 async function imageBufferFromMsg(message) {
   const content = message?.message || {};
-  const image = content.imageMessage || content.viewOnceMessage?.message?.imageMessage ||
+  let image = content.imageMessage || content.viewOnceMessage?.message?.imageMessage ||
     content.viewOnceMessageV2?.message?.imageMessage || content.ephemeralMessage?.message?.imageMessage;
+  if (!image) {
+    let quoted = Object.values(content).find(v => v?.contextInfo?.quotedMessage)?.contextInfo?.quotedMessage || {};
+    for (let i=0;i<4;i++) {
+      if (quoted.ephemeralMessage?.message) quoted=quoted.ephemeralMessage.message;
+      else if (quoted.viewOnceMessage?.message) quoted=quoted.viewOnceMessage.message;
+      else if (quoted.viewOnceMessageV2?.message) quoted=quoted.viewOnceMessageV2.message;
+      else break;
+    }
+    image = quoted.imageMessage || quoted.viewOnceMessage?.message?.imageMessage || quoted.viewOnceMessageV2?.message?.imageMessage;
+  }
   if (!image) return null;
   const stream = await downloadContentFromMessage(image, "image");
   const chunks = [];
