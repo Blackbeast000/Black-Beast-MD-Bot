@@ -56,6 +56,7 @@ function classify(sock, msg, meta, group, owners) {
   const arr=burst.get(key)||[]; arr.push(now);
   while(arr.length && now-arr[0]>8000) arr.shift();
   burst.set(key,arr);
+  if (group.enabled.flood && arr.length>=9) return "flood";
   const normalized=lower.replace(/\s+/g," ").trim();
   if (normalized) {
     const r=repeat.get(key)||{text:"",times:0,at:now};
@@ -63,7 +64,6 @@ function classify(sock, msg, meta, group, owners) {
     r.at=now; repeat.set(key,r);
     if (group.enabled.antispam && r.times>=4) return "spam";
   }
-  if (group.enabled.flood && arr.length>=9) return "flood";
   if (group.enabled.antispam && arr.length>=6) return "spam";
   return "";
 }
