@@ -32,7 +32,7 @@ export function menuText(prefix, aliases = {}) {
     });
     const rows = [];
     for (let i=0;i<names.length;i+=2) rows.push(names.slice(i,i+2).join("  "));
-    return rows.join("\\n");
+    return rows.join("\n");
   };
   return [
     "╭── 𝚁𝙾𝚈𝙰𝙻 𝙴𝙼𝙿𝙸𝚁𝙴 🛡️ ──╮",
