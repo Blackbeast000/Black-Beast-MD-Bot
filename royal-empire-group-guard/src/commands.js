@@ -231,7 +231,9 @@ export async function executeCommand(ctx) {
     case "listmembers": return send("👥 𝙼𝙴𝙼𝙱𝙴𝚁𝚂 (" + members.length + ")\n" + members.slice(0, 100).map(x => "• " + x.split("@")[0]).join("\n"));
     case "admins": return send("👑 𝙰𝙳𝙼𝙸𝙽𝚂\n" + admins.map(x => "• " + x.split("@")[0]).join("\n"));
     case "pin": case "unpin": {
-      const key = message?.key;
+      const context=Object.values(message?.message||{}).find(v=>v?.contextInfo)?.contextInfo;
+      const key=context?.stanzaId ? {remoteJid:jid,id:context.stanzaId,participant:context.participant,fromMe:context.participant===sock.user?.id} : null;
+      if(!key) return send("↩️ 𝚁𝙴𝙿𝙻𝚈 𝚃𝙾 𝙼𝙴𝚂𝚂𝙰𝙶𝙴");
       try { await sock.sendMessage(jid, { pin: { key, type: command === "pin" ? 1 : 2, time: command === "pin" ? 86400 : 0 } }); return send("📌 𝙿𝙸𝙽 𝚁𝙴𝚀𝚄𝙴𝚂𝚃 𝚂𝙴𝙽𝚃"); } catch { return send(short.error); }
     }
     case "poll": {
@@ -240,7 +242,7 @@ export async function executeCommand(ctx) {
       try { await sock.sendMessage(jid, { poll: { name: parts[0], values: parts.slice(1).slice(0, 12), selectableCount: 1 } }); return send("📊 𝙿𝙾𝙻𝙻 𝚂𝙴𝙽𝚃"); } catch { return send(short.error); }
     }
     case "creategc": {
-      if (!textArgs) return send("⌨️ .creategc group name @members");
+      if (!textArgs || !targets.length) return send("⌨️ .creategc group name @members");
       const title = args.filter(x => !x.startsWith("@")).join(" ").slice(0, 100) || "Royal Empire Group";
       try { const result = await sock.groupCreate(title, targets); return send("👥 𝙶𝚁𝙾𝚄𝙿 𝙲𝚁𝙴𝙰𝚃𝙴𝙳\n" + (result?.id || "")); } catch { return send(short.error); }
     }
