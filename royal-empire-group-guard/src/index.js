@@ -56,7 +56,7 @@ async function handleOne(sock,msg){
   if(!requested)return;
   const command=resolveCommand(jid,requested,COMMANDS);
   if(!command)return;
-  const isPublic=["menu","help","rules"].includes(command);
+  const isPublic=["menu","help","rules","report"].includes(command);
   if(!isPublic&&!adminCheck(meta,sender)){
     await sock.sendMessage(jid,{text:"🔒 𝙰𝙳𝙼𝙸𝙽 𝙾𝙽𝙻𝚈"},{quoted:msg});
     return;
