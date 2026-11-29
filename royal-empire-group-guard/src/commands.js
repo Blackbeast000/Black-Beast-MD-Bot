@@ -91,7 +91,8 @@ export async function executeCommand(ctx) {
       const canonical = COMMANDS.includes(requestedOld) ? requestedOld : Object.keys(group.aliases).find(k => group.aliases[k] === requestedOld);
       if (!canonical) return send(short.notFound);
       const alias = newName.replace(/^\\./, "").toLowerCase();
-      if (!/^[a-z0-9_-]{2,24}$/.test(alias) || COMMANDS.includes(alias) || Object.values(group.aliases).some(x => x === alias && group.aliases[canonical] !== alias)) return send("⚠️ 𝙽𝙰𝙼𝙴 𝙸𝙽 𝚄𝚂𝙴");
+      if (!/^[a-z0-9_-]{2,24}$/.test(alias) || (COMMANDS.includes(alias) && alias !== canonical) || Object.values(group.aliases).some(x => x === alias && group.aliases[canonical] !== alias)) return send("⚠️ 𝙽𝙰𝙼𝙴 𝙸𝙽 𝚄𝚂𝙴");
+      if (alias === canonical) { setAlias(jid, canonical, null); return send("⌨️ 𝙽𝙰𝙼𝙴 𝚁𝙴𝚂𝚃𝙾𝚁𝙴𝙳 • ." + canonical); }
       setAlias(jid, canonical, alias);
       return send("⌨️ ." + (group.aliases[canonical] || canonical) + " → ." + alias);
     }
