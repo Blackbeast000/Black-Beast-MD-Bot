@@ -24,11 +24,16 @@ const PROTECTION = [".antilink",".antifwd",".antibot",".antigroupmention",".anti
   ".antibadword",".antibadwords",".antipromote",".antidemote",".flood",".antidelete",".antigroupstatus",".antiaudio"];
 
 export function menuText(prefix, aliases = {}) {
-  const list = (items) => items.map(c => {
-    const bare = c.slice(1);
-    const active = aliases[bare] ? "." + aliases[bare] : c;
-    return "› " + active;
-  }).join("  ");
+  const list = (items) => {
+    const names = items.map(c => {
+      const bare = c.slice(1);
+      const active = aliases[bare] ? prefix + aliases[bare] : prefix + bare;
+      return "› " + active;
+    });
+    const rows = [];
+    for (let i=0;i<names.length;i+=2) rows.push(names.slice(i,i+2).join("  "));
+    return rows.join("\\n");
+  };
   return [
     "╭── 𝚁𝙾𝚈𝙰𝙻 𝙴𝙼𝙿𝙸𝚁𝙴 🛡️ ──╮",
     "│ ⌁ 𝙶𝚁𝙾𝚄𝙿",
@@ -38,7 +43,7 @@ export function menuText(prefix, aliases = {}) {
     "│ ⌁ 𝙿𝚁𝙾𝚃𝙴𝙲𝚃",
     list(PROTECTION),
     "│ ⌁ 𝙼𝙸𝚂𝙲",
-    "› .menu  › .rules  › .setrules  › .command",
+    "› " + prefix + "menu  › " + prefix + "rules  › " + prefix + "setrules  › " + prefix + "command",
     "╰── 𝚂𝙴𝙲𝚄𝚁𝙸𝚃𝚈 𝙼𝙾𝙳𝙴 ──╯"
   ].join("\n");
 }
