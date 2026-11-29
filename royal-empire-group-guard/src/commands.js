@@ -50,19 +50,19 @@ export async function executeCommand(ctx) {
   const textArgs = args.join(" ");
   const isOwner = ownerNumbers.includes(sender.split("@")[0].split(":")[0]);
   const self = sock.user?.id || sock.user?.lid || "";
-  const adminsNorm = admins.map(x => String(x).split("@")[0].split(":")[0].replace(/\\D/g,""));
-  const senderNorm = String(sender).split("@")[0].split(":")[0].replace(/\\D/g,"");
+  const adminsNorm = admins.map(x => String(x).split("@")[0].split(":")[0].replace(/\D/g,""));
+  const senderNorm = String(sender).split("@")[0].split(":")[0].replace(/\D/g,"");
   const ownerJids = ownerNumbers.map(jidFromNumber);
-  const ownerParticipantIds = (meta.participants||[]).filter(p => [p.id,p.jid,p.phoneNumber,p.lid].filter(Boolean).some(x => ownerNumbers.includes(String(x).split("@")[0].split(":")[0].replace(/\\D/g,"")))).flatMap(p => [p.id,p.jid,p.phoneNumber,p.lid].filter(Boolean));
+  const ownerParticipantIds = (meta.participants||[]).filter(p => [p.id,p.jid,p.phoneNumber,p.lid].filter(Boolean).some(x => ownerNumbers.includes(String(x).split("@")[0].split(":")[0].replace(/\D/g,"")))).flatMap(p => [p.id,p.jid,p.phoneNumber,p.lid].filter(Boolean));
   const protectedIds = [...ownerJids, self, sock.user?.lid, ...ownerParticipantIds].filter(Boolean);
-  const isProtected = (x) => protectedIds.includes(x) || protectedIds.some(p => String(p).split("@")[0].split(":")[0].replace(/\\D/g,"") === String(x).split("@")[0].split(":")[0].replace(/\\D/g,""));
-  const safeTargets = targets.filter(t => !isProtected(t) && !adminsNorm.includes(String(t).split("@")[0].split(":")[0].replace(/\\D/g,"")));
+  const isProtected = (x) => protectedIds.includes(x) || protectedIds.some(p => String(p).split("@")[0].split(":")[0].replace(/\D/g,"") === String(x).split("@")[0].split(":")[0].replace(/\D/g,""));
+  const safeTargets = targets.filter(t => !isProtected(t) && !adminsNorm.includes(String(t).split("@")[0].split(":")[0].replace(/\D/g,"")));
   const send = (t, mentions = []) => reply(sock, jid, message, t, mentions);
   const requireTarget = () => target || "";
   const announce = async (t, mentions = []) => sock.sendMessage(jid, { text: t, mentions });
   const remove = async (list) => {
     if (!botAdmin) return send(short.botAdmin);
-    const clean = (list || []).filter(x => !isProtected(x) && !adminsNorm.includes(String(x).split("@")[0].split(":")[0].replace(/\\D/g,"")));
+    const clean = (list || []).filter(x => !isProtected(x) && !adminsNorm.includes(String(x).split("@")[0].split(":")[0].replace(/\D/g,"")));
     if (!clean.length) return send("⚠️ 𝙽𝙾 𝚂𝙰𝙵𝙴 𝚃𝙰𝚁𝙶𝙴𝚃");
     const res = await sock.groupParticipantsUpdate(jid, clean, "remove");
     const ok = (res || []).filter(x => x.status === "200" || x.status === 200);
@@ -89,10 +89,10 @@ export async function executeCommand(ctx) {
     case "command": {
       const [oldName, newName] = args;
       if (!oldName || !newName) return send("⌨️ .command old new");
-      const requestedOld = oldName.replace(/^\\./, "").toLowerCase();
+      const requestedOld = oldName.replace(/^\./, "").toLowerCase();
       const canonical = COMMANDS.includes(requestedOld) ? requestedOld : Object.keys(group.aliases).find(k => group.aliases[k] === requestedOld);
       if (!canonical) return send(short.notFound);
-      const alias = newName.replace(/^\\./, "").toLowerCase();
+      const alias = newName.replace(/^\./, "").toLowerCase();
       if (!/^[a-z0-9_-]{2,24}$/.test(alias) || (COMMANDS.includes(alias) && alias !== canonical) || Object.values(group.aliases).some(x => x === alias && group.aliases[canonical] !== alias)) return send("⚠️ 𝙽𝙰𝙼𝙴 𝙸𝙽 𝚄𝚂𝙴");
       if (alias === canonical) { setAlias(jid, canonical, null); return send("⌨️ 𝙽𝙰𝙼𝙴 𝚁𝙴𝚂𝚃𝙾𝚁𝙴𝙳 • ." + canonical); }
       setAlias(jid, canonical, alias);
@@ -114,22 +114,22 @@ export async function executeCommand(ctx) {
     case "demote": {
       if (!botAdmin) return send(short.botAdmin);
       if (!targets.length) return send("⌨️ .demote @admin");
-      const demoteTargets = targets.filter(x => adminsNorm.includes(String(x).split("@")[0].split(":")[0].replace(/\\D/g,"")) && !isProtected(x) && String(x).split("@")[0].split(":")[0].replace(/\\D/g,"") !== senderNorm); if (!demoteTargets.length) return send("⚠️ 𝙽𝙾 𝚂𝙰𝙵𝙴 𝙰𝙳𝙼𝙸𝙽"); try { await sock.groupParticipantsUpdate(jid, demoteTargets, "demote"); return send("⬇️ 𝙳𝙴𝙼𝙾𝚃𝙴𝙳"); } catch { return send(short.error); }
+      const demoteTargets = targets.filter(x => adminsNorm.includes(String(x).split("@")[0].split(":")[0].replace(/\D/g,"")) && !isProtected(x) && String(x).split("@")[0].split(":")[0].replace(/\D/g,"") !== senderNorm); if (!demoteTargets.length) return send("⚠️ 𝙽𝙾 𝚂𝙰𝙵𝙴 𝙰𝙳𝙼𝙸𝙽"); try { await sock.groupParticipantsUpdate(jid, demoteTargets, "demote"); return send("⬇️ 𝙳𝙴𝙼𝙾𝚃𝙴𝙳"); } catch { return send(short.error); }
     }
     case "promoteall": {
       if (!botAdmin) return send(short.botAdmin);
-      const list = members.filter(x => !adminsNorm.includes(String(x).split("@")[0].split(":")[0].replace(/\\D/g,"")) && !isProtected(x));
+      const list = members.filter(x => !adminsNorm.includes(String(x).split("@")[0].split(":")[0].replace(/\D/g,"")) && !isProtected(x));
       if (!list.length) return send("👑 𝙽𝙾 𝙼𝙴𝙼𝙱𝙴𝚁𝚂");
       try { await sock.groupParticipantsUpdate(jid, list, "promote"); return send("⬆️ 𝙰𝙻𝙻 𝙿𝚁𝙾𝙼𝙾𝚃𝙴𝙳"); } catch { return send(short.error); }
     }
     case "demoteall":
     case "demotealladmins": {
       if (!botAdmin) return send(short.botAdmin);
-      const list = admins.filter(x => !isProtected(x) && String(x).split("@")[0].split(":")[0].replace(/\\D/g,"") !== senderNorm);
+      const list = admins.filter(x => !isProtected(x) && String(x).split("@")[0].split(":")[0].replace(/\D/g,"") !== senderNorm);
       if (!list.length) return send("👑 𝙽𝙾 𝚂𝙰𝙵𝙴 𝙰𝙳𝙼𝙸𝙽𝚂");
       try { await sock.groupParticipantsUpdate(jid, list, "demote"); return send("⬇️ 𝙰𝙳𝙼𝙸𝙽𝚂 𝙳𝙴𝙼𝙾𝚃𝙴𝙳"); } catch { return send(short.error); }
     }
-    case "kickall": return remove(members.filter(x => !adminsNorm.includes(String(x).split("@")[0].split(":")[0].replace(/\\D/g,"")) && !isProtected(x)));
+    case "kickall": return remove(members.filter(x => !adminsNorm.includes(String(x).split("@")[0].split(":")[0].replace(/\D/g,"")) && !isProtected(x)));
     case "findfriends":
     case "find": {
       const q = textArgs.toLowerCase();
@@ -144,7 +144,7 @@ export async function executeCommand(ctx) {
     }
     case "ban": {
       if (!target) return send("⌨️ .ban @member");
-      if (adminsNorm.includes(String(target).split("@")[0].split(":")[0].replace(/\\D/g,"")) || isProtected(target)) return send("🔒 𝙰𝙳𝙼𝙸𝙽 𝙿𝚁𝙾𝚃𝙴𝙲𝚃𝙴𝙳");
+      if (adminsNorm.includes(String(target).split("@")[0].split(":")[0].replace(/\D/g,"")) || isProtected(target)) return send("🔒 𝙰𝙳𝙼𝙸𝙽 𝙿𝚁𝙾𝚃𝙴𝙲𝚃𝙴𝙳");
       ban(jid, target);
       if (botAdmin) await sock.groupParticipantsUpdate(jid, [target], "remove").catch(() => {});
       return send("⛔ 𝙱𝙰𝙽𝙽𝙴𝙳");
