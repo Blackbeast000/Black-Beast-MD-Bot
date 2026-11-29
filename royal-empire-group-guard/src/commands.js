@@ -146,8 +146,8 @@ export async function executeCommand(ctx) {
       if (!target) return send("⌨️ .ban @member");
       if (adminsNorm.includes(String(target).split("@")[0].split(":")[0].replace(/\D/g,"")) || isProtected(target)) return send("🔒 𝙰𝙳𝙼𝙸𝙽 𝙿𝚁𝙾𝚃𝙴𝙲𝚃𝙴𝙳");
       ban(jid, target);
-      if (botAdmin) await sock.groupParticipantsUpdate(jid, [target], "remove").catch(() => {});
-      return send("⛔ 𝙱𝙰𝙽𝙽𝙴𝙳");
+      if (!botAdmin) return send("⛔ 𝙱𝙰𝙽 𝚂𝙰𝚅𝙴𝙳 • 𝙱𝙾𝚃 𝙽𝙴𝙴𝙳𝚂 𝙰𝙳𝙼𝙸𝙽");
+      try { const result=await sock.groupParticipantsUpdate(jid, [target], "remove"); const ok=(result||[]).some(x=>x.status===200||x.status==="200"); return send(ok ? "⛔ 𝙱𝙰𝙽𝙽𝙴𝙳 • 𝚁𝙴𝙼𝙾𝚅𝙴𝙳" : "⚠️ 𝙱𝙰𝙽 𝚂𝙰𝚅𝙴𝙳 • 𝙺𝙸𝙲𝙺 𝙵𝙰𝙸𝙻𝙴𝙳"); } catch { return send("⚠️ 𝙱𝙰𝙽 𝚂𝙰𝚅𝙴𝙳 • 𝙺𝙸𝙲𝙺 𝙵𝙰𝙸𝙻𝙴𝙳"); }
     }
     case "unban": if (!target) return send("⌨️ .unban @member"); unban(jid, target); return send("✅ 𝚄𝙽𝙱𝙰𝙽𝙽𝙴𝙳");
     case "listban": return send("⛔ 𝙱𝙰𝙽𝙻𝙸𝚂𝚃\n" + (group.bans.length ? group.bans.map(x => "• " + x.split("@")[0]).join("\n") : "𝙴𝙼𝙿𝚃𝚈"));
@@ -252,9 +252,11 @@ export async function executeCommand(ctx) {
     case "mute-gc": if (!botAdmin) return send(short.botAdmin); try { await sock.groupSettingUpdate(jid, "announcement"); return send("🔇 𝙶𝚁𝙾𝚄𝙿 𝙼𝚄𝚃𝙴𝙳"); } catch { return send(short.error); }
     case "unmute-gc": if (!botAdmin) return send(short.botAdmin); try { await sock.groupSettingUpdate(jid, "not_announcement"); return send("🔊 𝙶𝚁𝙾𝚄𝙿 𝚄𝙽𝙼𝚄𝚃𝙴𝙳"); } catch { return send(short.error); }
     case "report": {
+      if (!textArgs.trim()) return send("⌨️ .report message");
       if (!group.reports) group.reports = [];
       group.reports.push({ by: sender, text: textArgs, at: Date.now() }); group.reports = group.reports.slice(-50); save();
-      return send("🚩 𝚁𝙴𝙿𝙾𝚁𝚃 𝚂𝙰𝚅𝙴𝙳");
+      const adminTags = mentionText(admins);
+      return announce("🚩 𝚁𝙴𝙿𝙾𝚁𝚃\n@" + sender.split("@")[0] + "\n" + textArgs + "\n👑 " + adminTags, [sender, ...admins]);
     }
     case "event": { const parts=textArgs.split("|").map(x=>x.trim()); group.event=parts[0]||""; group.eventDate=parts[1]||""; save(); return send("📅 𝙴𝚅𝙴𝙽𝚃 𝚂𝙰𝚅𝙴𝙳"); }
     case "eventinfo": return send("📅 𝙴𝚅𝙴𝙽𝚃\n" + (group.event || "𝙽𝙾 𝙴𝚅𝙴𝙽𝚃 𝚂𝙴𝚃") + (group.eventDate ? "\n🗓️ " + group.eventDate : ""));
