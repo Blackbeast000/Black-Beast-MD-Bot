@@ -167,8 +167,8 @@ export async function executeCommand(ctx) {
       const mode = (args[0] || "list").toLowerCase(), word = args.slice(1).join(" ").toLowerCase().trim();
       if (mode === "list") return send("🤬 𝙱𝙰𝙳𝚆𝙾𝚁𝙳𝚂\n" + (group.badWords.length ? group.badWords.join(", ") : "𝙴𝙼𝙿𝚃𝚈"));
       if (!word) return send("⌨️ .antibadwords add word");
-      if (mode === "add") { if (!group.badWords.includes(word)) group.badWords.push(word); }
-      else if (mode === "remove" || mode === "del") group.badWords = group.badWords.filter(x => x !== word);
+      if (mode === "add") { for (const w of word.split(",").map(x=>x.trim()).filter(Boolean)) if (!group.badWords.includes(w)) group.badWords.push(w); }
+      else if (mode === "remove" || mode === "del") { const removeSet = new Set(word.split(",").map(x=>x.trim())); group.badWords = group.badWords.filter(x => !removeSet.has(x)); }
       else return send("⌨️ add/remove/list");
       save(); return send(short.saved);
     }
@@ -179,6 +179,10 @@ export async function executeCommand(ctx) {
       const list = (meta.participants || []).filter(p => (p.name || p.notify || "").toLowerCase().includes(q)).map(p => p.id || p.jid).filter(Boolean);
       if (!list.length) return send(short.notFound);
       return announce(text + "\n" + mentionText(list), list);
+    }
+    case "mention": {
+      if (!targets.length) return send("⌨️ .mention @member message");
+      return announce(textArgs || "👀", targets);
     }
     case "tagall":
     case "grouptag": {
