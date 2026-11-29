@@ -4,11 +4,11 @@ const dataDir = path.resolve(process.env.DATA_DIR || "./data");
 const filePath = path.join(dataDir, "settings.json");
 const defaults = {
   enabled: {
-    antilink: false, antifwd: false, antibot: false, antigroupmention: false,
-    antispam: false, antitag: false, antibadword: false, antipromote: false,
-    antidemote: false, flood: false, antidelete: false, antigroupstatus: false, antiaudio: false
+    antilink: true, antifwd: true, antibot: true, antigroupmention: true,
+    antispam: true, antitag: true, antibadword: true, antipromote: true,
+    antidemote: true, flood: true, antidelete: true, antigroupstatus: true, antiaudio: true
   },
-  warnings: {}, bans: [], badWords: [], aliases: {}, rules: "", announcement: "",
+  warnings: {}, bans: [], badWords: ["fuck","fucking","shit","bitch","bastard","asshole","motherfucker","dick","pussy","cunt","idiot","stupid"], aliases: {}, rules: "", announcement: "",
   event: "", eventDate: "", openTime: "", closeTime: "", active: {}, welcome: false
 };
 function cloneDefaults() { return JSON.parse(JSON.stringify(defaults)); }
