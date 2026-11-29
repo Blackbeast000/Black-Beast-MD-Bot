@@ -16,6 +16,15 @@ const authDir=path.resolve(process.env.AUTH_DIR||"./auth");
 fs.mkdirSync(authDir,{recursive:true});
 let currentSock=null, reconnecting=false, pairingRequested=false, scheduleLoopStarted=false;
 const metaCache=new Map();
+const revokeSeen=new Map();
+async function notifyRevoke(sock,jid,key){
+  const token=jid+"|"+(key?.id||"unknown");
+  const now=Date.now();
+  if(revokeSeen.has(token)&&now-revokeSeen.get(token)<30000)return;
+  revokeSeen.set(token,now);
+  if(getGroup(jid).enabled.antidelete)await sock.sendMessage(jid,{text:"🗑️ 𝙼𝙴𝚂𝚂𝙰𝙶𝙴 𝚁𝙴𝙼𝙾𝚅𝙴𝙳"}).catch(()=>{});
+  for(const [k,t] of revokeSeen)if(now-t>60000)revokeSeen.delete(k);
+}
 function norm(x){return String(x||"").split("@")[0].split(":")[0].replace(/\D/g,"");}
 async function groupMeta(sock,jid,force=false){
   const cached=metaCache.get(jid);
@@ -113,7 +122,7 @@ async function start(){
         const prot=msg.message?.protocolMessage;
         if(prot?.type===0&&msg.key?.remoteJid?.endsWith("@g.us")){
           const group=getGroup(msg.key.remoteJid);
-          if(group.enabled.antidelete)await sock.sendMessage(msg.key.remoteJid,{text:"🗑️ 𝙼𝙴𝚂𝚂𝙰𝙶𝙴 𝚁𝙴𝙼𝙾𝚅𝙴𝙳"});
+          await notifyRevoke(sock,msg.key.remoteJid,msg.key);
           continue;
         }
         await handleOne(sock,msg);
@@ -126,7 +135,7 @@ async function start(){
       const jid=u.key?.remoteJid;
       if(revoke?.type===0&&jid?.endsWith("@g.us")){
         const group=getGroup(jid);
-        if(group.enabled.antidelete)await sock.sendMessage(jid,{text:"🗑️ 𝙼𝙴𝚂𝚂𝙰𝙶𝙴 𝚁𝙴𝙼𝙾𝚅𝙴𝙳"}).catch(()=>{});
+        await notifyRevoke(sock,jid,u.key);
       }
     }
   });
