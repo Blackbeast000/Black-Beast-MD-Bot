@@ -254,8 +254,8 @@ export async function executeCommand(ctx) {
       group.reports.push({ by: sender, text: textArgs, at: Date.now() }); group.reports = group.reports.slice(-50); save();
       return send("🚩 𝚁𝙴𝙿𝙾𝚁𝚃 𝚂𝙰𝚅𝙴𝙳");
     }
-    case "event": group.event = textArgs; group.eventDate = args.slice(0,1).join(" "); save(); return send("📅 𝙴𝚅𝙴𝙽𝚃 𝚂𝙰𝚅𝙴𝙳");
-    case "eventinfo": return send("📅 𝙴𝚅𝙴𝙽𝚃\n" + (group.event || "𝙽𝙾 𝙴𝚅𝙴𝙽𝚃 𝚂𝙴𝚃"));
+    case "event": { const parts=textArgs.split("|").map(x=>x.trim()); group.event=parts[0]||""; group.eventDate=parts[1]||""; save(); return send("📅 𝙴𝚅𝙴𝙽𝚃 𝚂𝙰𝚅𝙴𝙳"); }
+    case "eventinfo": return send("📅 𝙴𝚅𝙴𝙽𝚃\n" + (group.event || "𝙽𝙾 𝙴𝚅𝙴𝙽𝚃 𝚂𝙴𝚃") + (group.eventDate ? "\n🗓️ " + group.eventDate : ""));
     case "online": return send("🟢 𝙾𝙽𝙻𝙸𝙽𝙴\n⏱️ " + Math.floor(process.uptime()/60) + "m");
     case "contact": return send("📞 𝙶𝚁𝙾𝚄𝙿 𝙶𝚄𝙰𝚁𝙳\n" + (ownerNumbers.length ? ownerNumbers.join("\n") : "𝙾𝚆𝙽𝙴𝚁 𝙽𝚄𝙼𝙱𝙴𝚁 𝙽𝙾𝚃 𝚂𝙴𝚃"));
     default: return send(short.notFound);
