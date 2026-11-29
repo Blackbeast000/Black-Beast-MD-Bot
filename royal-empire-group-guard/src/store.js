@@ -49,5 +49,5 @@ export function resolveCommand(jid, requested, commands) {
 export function trackActivity(jid, user, text) {
   const g = getGroup(jid); g.active[user] = { at: Date.now(), text: String(text || "").slice(0, 60) };
   const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  for (const [id, info] of Object.entries(g.active)) if (!info?.at || info.at < cutoff) delete g.active[id]; save();
+  for (const [id, info] of Object.entries(g.active)) if (!info?.at || info.at < cutoff) delete g.active[id];
 }
