@@ -11,7 +11,7 @@ A separate WhatsApp group-management bot. It uses short, compact replies and the
 6. Scan the QR or enter the pairing code in WhatsApp > Linked devices.
 
 ## Admin permissions
-For deletion and kicking, promote this bot to group admin. Commands are admin-only; bot admin access is required for actions that need it. Protection rules are disabled by default and must be enabled in each group.
+For deletion and kicking, promote this bot to group admin. Commands are admin-only; bot admin access is required for actions that need it. All protection rules start enabled in each group and can be toggled with their commands.
 
 ## Warnings
 Protection warnings are shared across all active protection rules. The default is 3 warnings; the next violation removes the member (fourth total offense). Burst flood detection is rate-limited so one burst does not generate dozens of warning messages.
