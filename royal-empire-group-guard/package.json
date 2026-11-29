@@ -1,0 +1,17 @@
+{
+  "name": "royal-empire-group-guard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone WhatsApp group management and protection bot",
+  "scripts": {
+    "start": "node src/index.js",
+    "check": "node --check src/index.js && node --check src/commands.js && node --check src/protection.js && node --check src/store.js && node --check src/text.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.18",
+    "dotenv": "^16.4.7",
+    "pino": "^9.5.0",
+    "qrcode-terminal": "^0.12.0"
+  }
+}
