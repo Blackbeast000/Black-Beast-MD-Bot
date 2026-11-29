@@ -87,12 +87,13 @@ export async function executeCommand(ctx) {
     case "command": {
       const [oldName, newName] = args;
       if (!oldName || !newName) return send("⌨️ .command old new");
-      const canonical = oldName.replace(/^\./, "").toLowerCase();
-      if (!COMMANDS.includes(canonical)) return send(short.notFound);
-      const alias = newName.replace(/^\./, "").toLowerCase();
-      if (!/^[a-z0-9_-]{2,24}$/.test(alias) || COMMANDS.includes(alias) || Object.values(group.aliases).includes(alias)) return send("⚠️ 𝙽𝙰𝙼𝙴 𝙸𝙽 𝚄𝚂𝙴");
+      const requestedOld = oldName.replace(/^\\./, "").toLowerCase();
+      const canonical = COMMANDS.includes(requestedOld) ? requestedOld : Object.keys(group.aliases).find(k => group.aliases[k] === requestedOld);
+      if (!canonical) return send(short.notFound);
+      const alias = newName.replace(/^\\./, "").toLowerCase();
+      if (!/^[a-z0-9_-]{2,24}$/.test(alias) || COMMANDS.includes(alias) || Object.values(group.aliases).some(x => x === alias && group.aliases[canonical] !== alias)) return send("⚠️ 𝙽𝙰𝙼𝙴 𝙸𝙽 𝚄𝚂𝙴");
       setAlias(jid, canonical, alias);
-      return send("⌨️ ." + canonical + " → ." + alias);
+      return send("⌨️ ." + (group.aliases[canonical] || canonical) + " → ." + alias);
     }
     case "kick": return remove(targets);
     case "add": {
