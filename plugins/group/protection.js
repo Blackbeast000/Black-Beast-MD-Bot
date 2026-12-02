@@ -229,7 +229,10 @@ export async function handleGroupStatusProtection(sock, message) {
   }
   const cfg = groupConfig(groupJid);
   if (!cfg.groupStatusOnlyAdmins) return false;
-  const sender = message.key?.participant || message.key?.participantAlt || message.participant || payload?.extendedTextMessage?.contextInfo?.participant;
+  const participantAlt = String(message.key?.participantAlt || "");
+  const sender = participantAlt.endsWith("@s.whatsapp.net")
+    ? participantAlt
+    : message.key?.participant || message.participant || message.key?.participantAlt || payload?.extendedTextMessage?.contextInfo?.participant;
   if (!sender) return false;
   const metadata = await sock.groupMetadata(groupJid).catch(() => null);
   if (!metadata || isAdmin(metadata, sender)) return false;
