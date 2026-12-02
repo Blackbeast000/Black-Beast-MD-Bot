@@ -31,14 +31,44 @@ register("setprefix", "Change the bot command prefix", async ({ sock, message, a
   return send(sock, message, `🔑 PREFIX UPDATED\n\nNew prefix: ${prefix}\nTry: ${prefix}menu`);
 });
 
-register("public", "Allow everyone to use the bot", async ({ sock, message }) => {
-  save("mode", "public");
-  return send(sock, message, "🌍 PUBLIC MODE ENABLED\n\nThe bot can now respond to everyone.");
+async function changeMode(mode, sock, message) {
+  if (!["private", "public"].includes(mode)) {
+    throw new Error("Usage: .mode private OR .mode public");
+  }
+  if (mode === "private") {
+    // Old group defaults enabled protections automatically. Clear them
+    // when entering private mode so the owner opts in per group.
+    const protectionKeys = [
+      "antilink", "antifwd", "antibot", "antigroupmention", "antispam",
+      "antitag", "antibadword", "antipromote", "antidemote", "flood",
+      "antidelete", "antigroupstatus", "antiaudio", "onlyadminpost",
+      "groupStatusOnlyAdmins"
+    ];
+    for (const cfg of Object.values(settings.groupProtection || {})) {
+      for (const key of protectionKeys) cfg[key] = false;
+    }
+  }
+  save("mode", mode);
+  if (mode === "private") {
+    return send(sock, message,
+      "🔒 PRIVATE MODE ENABLED\\n\\n" +
+      "Black Beast will stay silent in every group where you are not an admin.\\n" +
+      "In groups where you are an admin, enable only the protections you want, for example .antilink on.\\n" +
+      "Existing group protections were switched OFF; turn on the ones you want in each group.");
+  }
+  return send(sock, message, "🌍 PUBLIC MODE ENABLED\\n\\nThe bot can respond to everyone. Group protections remain controlled per group.");
+}
+
+register("mode", "Set bot mode: private or public", async ({ sock, message, args }) => {
+  return changeMode(String(args[0] || "").toLowerCase(), sock, message);
 });
 
-register("private", "Restrict bot commands to the owner and sudo users", async ({ sock, message }) => {
-  save("mode", "private");
-  return send(sock, message, "🔒 PRIVATE MODE ENABLED\n\nOnly the owner and approved sudo users can use commands.");
+register("public", "Allow everyone to use the bot", async ({ sock, message }) => {
+  return changeMode("public", sock, message);
+});
+
+register("private", "Enable owner-admin-only group operation", async ({ sock, message }) => {
+  return changeMode("private", sock, message);
 });
 
 register("setname", "Change the bot display name used by the bot", async ({ sock, message, args }) => {
