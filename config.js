@@ -35,10 +35,7 @@ export const config = {
     dirname(SESSION_PATH),
 
   MODE:
-    (
-      process.env.MODE ||
-      "private"
-    ).toLowerCase(),
+    "private",
 
   VERSION:
     "3.0.0"
