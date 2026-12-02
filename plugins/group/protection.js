@@ -29,9 +29,9 @@ function groupConfig(jid) {
   settings.groupProtection ||= {};
   if (!settings.groupProtection[jid]) {
     settings.groupProtection[jid] = {
-      antilink: true, antifwd: true, antibot: true, antigroupmention: true,
-      antispam: true, antitag: true, antibadword: true, antipromote: true,
-      antidemote: true, flood: true, antidelete: true, antigroupstatus: false, antiaudio: true, onlyadminpost: false, groupStatusOnlyAdmins: false
+      antilink: false, antifwd: false, antibot: false, antigroupmention: false,
+      antispam: false, antitag: false, antibadword: false, antipromote: false,
+      antidemote: false, flood: false, antidelete: false, antigroupstatus: false, antiaudio: false, onlyadminpost: false, groupStatusOnlyAdmins: false
     };
     saveSettings(settings);
   }
