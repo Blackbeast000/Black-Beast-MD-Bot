@@ -27,30 +27,29 @@ for (const file of files) {
   let source = await fs.readFile(file, "utf8");
   if (source.includes(marker)) { patched = true; continue; }
   if (source.includes("CB:status")) {
-    if (/CB:status[\\s\\S]{0,500}processNode\\(['"]message['"]/.test(source)) {
+    if (/CB:status[\s\S]{0,500}processNode\(['"]message['"]/.test(source)) {
       patched = true;
       continue;
     }
     throw new Error("Black Beast Group Status patch: this Baileys version already has a CB:status handler with an unsupported shape. Update the patch for this version before deploying.");
   }
-  const pattern = /ws\\.on\\(\\s*['"]CB:message['"]\\s*,\\s*async\\s*(?:\\(\\s*([A-Za-z_$][\\w$]*)\\s*\\)|([A-Za-z_$][\\w$]*))\\s*=>\\s*\\{\\s*await\\s+processNode\\(\\s*['"]message['"]\\s*,\\s*(?:\\1|\\2)\\s*,\\s*['"]processing message['"]\\s*,\\s*handleMessage\\s*\\)\\s*;?\\s*\\}\\s*\\)\\s*;?/;
+  const pattern = /ws\.on\(\s*['"]CB:message['"]\s*,\s*async\s*(?:\(\s*([A-Za-z_$][\w$]*)\s*\)|([A-Za-z_$][\w$]*))\s*=>\s*\{\s*await\s+processNode\(\s*['"]message['"]\s*,\s*(?:\1|\2)\s*,\s*['"]processing message['"]\s*,\s*handleMessage\s*\)\s*;?\s*\}\s*\)\s*;?/;
   const match = source.match(pattern);
   if (!match) continue;
   const nodeVar = match[1] || match[2];
-  const handler = `
-  // ${marker}: decrypt group-status stanzas through Baileys' normal message pipeline.
-  ws.on('CB:status', async ${nodeVar} => {
-    try {
-      if (isJidGroup(${nodeVar}.attrs.from) && getBinaryNodeChild(${nodeVar}, 'enc')) {
-        await processNode('message', ${nodeVar}, 'processing group status', handleMessage);
-      } else {
-        await sendMessageAck(${nodeVar});
-      }
-    } catch (error) {
-      onUnexpectedError(error, 'handling status stanza');
-    }
-  });
-`;
+  const handler =
+    "\n  // " + marker + ": decrypt group-status stanzas through Baileys' normal message pipeline.\n" +
+    "  ws.on('CB:status', async " + nodeVar + " => {\n" +
+    "    try {\n" +
+    "      if (isJidGroup(" + nodeVar + ".attrs.from) && getBinaryNodeChild(" + nodeVar + ", 'enc')) {\n" +
+    "        await processNode('message', " + nodeVar + ", 'processing group status', handleMessage);\n" +
+    "      } else {\n" +
+    "        await sendMessageAck(" + nodeVar + ");\n" +
+    "      }\n" +
+    "    } catch (error) {\n" +
+    "      onUnexpectedError(error, 'handling status stanza');\n" +
+    "    }\n" +
+    "  });\n";
   source = source.replace(match[0], match[0] + handler);
   await fs.writeFile(file, source, "utf8");
   patched = true;
