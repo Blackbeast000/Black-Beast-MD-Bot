@@ -23,6 +23,7 @@ const PROTECTIONS = {
 const linkPattern = /(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/|t\.me\/|telegram\.me\/|bit\.ly\/|tinyurl\.com\/|\b[a-z0-9][a-z0-9-]*\.(com|net|org|io|co|me|info|biz|xyz|app|dev|ng|uk|site|online|store|link|live|tech|ai|gg|tv|edu|gov)\b)/i;
 const burst = new Map();
 const repeats = new Map();
+const processedGroupStatusIds = new Map();
 
 function groupConfig(jid) {
   settings.groupProtection ||= {};
@@ -216,9 +217,19 @@ export async function handleGroupStatusProtection(sock, message) {
   const groupJid = message?.key?.remoteJid;
   const payload = groupStatusPayload(message);
   if (!groupJid?.endsWith("@g.us") || !payload || message.key?.fromMe) return false;
+  const messageId = message.key?.id;
+  if (messageId && processedGroupStatusIds.has(messageId)) return true;
+  if (messageId) {
+    processedGroupStatusIds.set(messageId, Date.now());
+    if (processedGroupStatusIds.size > 2000) {
+      const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+      for (const [id, timestamp] of processedGroupStatusIds) if (timestamp < cutoff) processedGroupStatusIds.delete(id);
+      while (processedGroupStatusIds.size > 2000) processedGroupStatusIds.delete(processedGroupStatusIds.keys().next().value);
+    }
+  }
   const cfg = groupConfig(groupJid);
   if (!cfg.groupStatusOnlyAdmins) return false;
-  const sender = message.key?.participant || message.participant || payload?.extendedTextMessage?.contextInfo?.participant;
+  const sender = message.key?.participant || message.key?.participantAlt || message.participant || payload?.extendedTextMessage?.contextInfo?.participant;
   if (!sender) return false;
   const metadata = await sock.groupMetadata(groupJid).catch(() => null);
   if (!metadata || isAdmin(metadata, sender)) return false;
@@ -248,6 +259,7 @@ export async function handleGroupProtection(sock, message) {
   const jid = message?.key?.remoteJid;
   const sender = message?.key?.participant;
   if (!jid?.endsWith("@g.us") || !sender || message.key.fromMe || !message.message) return false;
+  if (groupStatusPayload(message)) return false;
   const cfg = groupConfig(jid);
   if (!Object.values(cfg).some(Boolean)) return false;
   const text = cleanText(message);
