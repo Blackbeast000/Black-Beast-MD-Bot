@@ -37,7 +37,7 @@ export const config = {
   MODE:
     (
       process.env.MODE ||
-      "public"
+      "private"
     ).toLowerCase(),
 
   VERSION:
