@@ -51,12 +51,12 @@ async function changeMode(mode, sock, message) {
   save("mode", mode);
   if (mode === "private") {
     return send(sock, message,
-      "🔒 PRIVATE MODE ENABLED\\n\\n" +
-      "Black Beast will stay silent in every group where you are not an admin.\\n" +
-      "In groups where you are an admin, enable only the protections you want, for example .antilink on.\\n" +
+      "🔒 PRIVATE MODE ENABLED\n\n" +
+      "Black Beast will stay silent in every group where you are not an admin.\n" +
+      "In groups where you are an admin, enable only the protections you want, for example .antilink on.\n" +
       "Existing group protections were switched OFF; turn on the ones you want in each group.");
   }
-  return send(sock, message, "🌍 PUBLIC MODE ENABLED\\n\\nThe bot can respond to everyone. Group protections remain controlled per group.");
+  return send(sock, message, "🌍 PUBLIC MODE ENABLED\n\nThe bot can respond to everyone. Group protections remain controlled per group.");
 }
 
 register("mode", "Set bot mode: private or public", async ({ sock, message, args }) => {
