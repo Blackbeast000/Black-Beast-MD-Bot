@@ -1,142 +1,229 @@
-import { registerCommand, getCommands } from "../../lib/command.js";
+import { registerCommand } from "../../lib/command.js";
 import { reply, getText, normalizeNumber, unwrapMessage } from "../../lib/message.js";
 import { settings, saveSettings } from "../../lib/database.js";
 
-const present = n => getCommands().some(c => c.name === n);
-const register = (name, aliases, desc) => {
-  if (!present(name)) registerCommand({name,aliases,category:"protection",description:desc,groupOnly:true,adminOnly:true}, async c => {
-    const v=String(c.args[0]||"").toLowerCase();
-    if(!["on","off"].includes(v)) throw new Error("Usage: ."+name+" on/off");
-    settings.groupProtection ||= {};
-    settings.groupProtection[c.message.key.remoteJid] ||= {};
-    settings.groupProtection[c.message.key.remoteJid][name]=v==="on";
-    saveSettings(settings);
-    return reply(c.sock,c.message,"🛡️ "+name+" is now "+v.toUpperCase()+" for this group.");
-  });
+const PROTECTIONS = {
+  antilink: "Remove links posted by non-admins",
+  antifwd: "Remove forwarded messages",
+  antibot: "Remove bot-like accounts",
+  antigroupmention: "Block mass group mentions",
+  antispam: "Remove repeated spam",
+  antitag: "Block excessive member tagging",
+  antibadword: "Block configured bad words",
+  antipromote: "Notify about member promotions",
+  antidemote: "Notify about member demotions",
+  flood: "Block rapid message flooding",
+  antidelete: "Notify when a message is deleted (when WhatsApp exposes the event)",
+  antigroupstatus: "Block group/channel invite links and group-status mentions",
+  antiaudio: "Block audio and voice messages"
 };
-register("antilink",[],"Remove unsolicited links from non-admins");
-register("antifwd",[],"Remove forwarded messages");
-register("antibot",[],"Remove messages from detected bot accounts");
-register("antigroupmention",[],"Block mass group mentions");
-register("antispam",[],"Block repeated spam messages");
-register("antitag",[],"Block mass member tagging");
-register("antibadword",["antibadwords"],"Block words from the configured bad-word list");
-register("antipromote",[],"Notify when a member is promoted");
-register("antidemote",[],"Notify when a member is demoted");
-register("flood",[],"Block rapid message flooding");
-register("antidelete",[],"Enable delete-event logging when supported");
-register("antigroupstatus",[],"Block group invite/status links");
 
-export async function handleGroupProtection(sock,message) {
-  const jid=message?.key?.remoteJid;
-  if(!jid?.endsWith("@g.us") || message.key.fromMe || !message.message) return false;
-  const cfg=settings.groupProtection?.[jid]||{};
-  if(!Object.values(cfg).some(Boolean)) return false;
-  const meta=await sock.groupMetadata(jid).catch(()=>null);
-  if(!meta) return false;
-  const sender=message.key.participant||"";
-  const ownerNumber="2348039598208";
-  const idsOf=value=>[value?.id,value?.jid,value?.phoneNumber,value?.lid].filter(Boolean).map(normalizeNumber).filter(Boolean);
-  const senderIds=idsOf({id:sender});
-  const botIds=[sock.user?.id,sock.user?.lid,sock.user?.phoneNumber,sock.user?.jid].filter(Boolean).map(normalizeNumber).filter(Boolean);
-  const isAdmin=(meta.participants||[]).some(participant=>participant.admin&&idsOf(participant).some(id=>senderIds.includes(id)))||senderIds.includes(ownerNumber);
-  const botAdmin=(meta.participants||[]).some(participant=>participant.admin&&idsOf(participant).some(id=>botIds.includes(id)));
-  if(isAdmin || !botAdmin) return false;
-  const msg=unwrapMessage(message.message);
-  const text=getText(message.message);
-  const forwarded=Object.values(msg).some(v=>v?.contextInfo?.isForwarded);
-  const mentions=Object.values(msg).flatMap(v=>v?.contextInfo?.mentionedJid||[]);
-  const url=/(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/|t\.me\/|telegram\.me\/|bit\.ly\/|tinyurl\.com\/|\b[a-z0-9][a-z0-9-]*\.(com|net|org|io|co|me|info|biz|xyz|app|dev|ng|uk|site|online|store|link|live|tech|ai|gg|tv|edu|gov)\b)/i.test(text);
-  const botLike=/@bot|\[bot\]/i.test(String(message.pushName||""));
-  const words=(settings.groupBadWords?.[jid]||settings.badWords||[]).map(w=>String(w).toLowerCase()).filter(Boolean);
-  const bad=words.some(w=>text.toLowerCase().includes(w));
-  const now=Date.now();
-  settings.groupFlood ||= {};
-  const key=jid+"|"+sender;
-  const prev=settings.groupFlood[key]||[];
-  const recent=[...prev.filter(t=>now-t<8000),now];
-  settings.groupFlood[key]=recent;
-  const flood=recent.length>=6;
-  const reason=(
-    (cfg.antilink&&url) ? "Links are disabled in this group." :
-    (cfg.antigroupstatus&&/(chat\.whatsapp\.com\/|wa\.me\/channel\/)/i.test(text)) ? "Group/channel invite links are disabled." :
-    (cfg.antifwd&&forwarded) ? "Forwarded messages are disabled." :
-    (cfg.antibot&&botLike) ? "Bot accounts are not allowed." :
-    (cfg.antigroupmention&&(/@all|@everyone/i.test(text)||mentions.length>=10)) ? "Mass group mentions are disabled." :
-    (cfg.antitag&&mentions.length>=5) ? "Mass tagging is disabled." :
-    ((cfg.antibadword||cfg.antibadwords)&&bad) ? "That word is not allowed in this group." :
-    ((cfg.antispam||cfg.flood)&&flood) ? "Please stop flooding the group." : ""
-  );
-  if(!reason) return false;
-  let removed=false;
+const linkPattern = /(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/|t\.me\/|telegram\.me\/|bit\.ly\/|tinyurl\.com\/|\b[a-z0-9][a-z0-9-]*\.(com|net|org|io|co|me|info|biz|xyz|app|dev|ng|uk|site|online|store|link|live|tech|ai|gg|tv|edu|gov)\b)/i;
+const burst = new Map();
+const repeats = new Map();
+
+function groupConfig(jid) {
+  settings.groupProtection ||= {};
+  settings.groupProtection[jid] ||= {};
+  return settings.groupProtection[jid];
+}
+function policyFor(jid, key) {
+  return settings.groupPolicies?.[jid]?.[key] || { warnings: 3, action: "kick" };
+}
+function cleanText(message) {
+  const raw = unwrapMessage(message?.message || {});
+  return getText(raw).trim();
+}
+function hasForwarded(message) {
+  const raw = unwrapMessage(message?.message || {});
+  return Object.values(raw).some(v => v?.contextInfo?.isForwarded || v?.contextInfo?.forwardingScore > 0);
+}
+function mentionedJids(message) {
+  const raw = unwrapMessage(message?.message || {});
+  return Object.values(raw).flatMap(v => v?.contextInfo?.mentionedJid || []);
+}
+function participantIds(p) {
+  return [p?.id,p?.jid,p?.phoneNumber,p?.lid].filter(Boolean).map(normalizeNumber).filter(Boolean);
+}
+function isAdmin(meta, jid) {
+  const n = normalizeNumber(jid);
+  return (meta?.participants || []).some(p => p.admin && participantIds(p).includes(n));
+}
+function botIsAdmin(meta, sock) {
+  const ids = [sock.user?.id,sock.user?.lid,sock.user?.phoneNumber,sock.user?.jid].filter(Boolean).map(normalizeNumber);
+  return (meta?.participants || []).some(p => p.admin && participantIds(p).some(id => ids.includes(id)));
+}
+function warningStore(jid) {
+  settings.groupWarnings ||= {};
+  settings.groupWarnings[jid] ||= {};
+  return settings.groupWarnings[jid];
+}
+async function removeMessage(sock, jid, key) {
+  try { await sock.sendMessage(jid, { delete: key }); return true; }
+  catch (error) { console.log("Protection delete failed:", error?.message || error); return false; }
+}
+async function removeMember(sock, jid, sender) {
   try {
-    await sock.sendMessage(jid,{delete:message.key});
-    removed=true;
-  } catch(error) {
-    console.log("Group protection deletion failed:",error?.message||error);
-  }
-  if(settings.groupWarnings?.[jid]?.[sender]!==undefined) {
-    settings.groupWarnings[jid][sender]=(settings.groupWarnings[jid][sender]||0)+1;
-  } else {
-    settings.groupWarnings ||= {};
-    settings.groupWarnings[jid] ||= {};
-    settings.groupWarnings[jid][sender]=(settings.groupWarnings[jid][sender]||0)+1;
+    const result = await sock.groupParticipantsUpdate(jid, [sender], "remove");
+    return Array.isArray(result) && result.some(x => x.status === 200 || x.status === "200");
+  } catch (error) { console.log("Protection kick failed:", error?.message || error); return false; }
+}
+function classify(message, jid, sender, cfg) {
+  const text = cleanText(message);
+  const lower = text.toLowerCase();
+  const mentions = mentionedJids(message);
+  const raw = unwrapMessage(message.message || {});
+  const audio = Boolean(raw.audioMessage || raw.ptvMessage?.audioMessage);
+  const botLike = /@bot|\[bot\]/i.test(String(message.pushName || ""));
+  const badWords = (settings.groupBadWords?.[jid] || settings.badWords || []).map(x => String(x).toLowerCase()).filter(Boolean);
+  const bad = badWords.some(word => lower.includes(word));
+  const key = jid + "|" + sender;
+  const now = Date.now();
+  const recent = (burst.get(key) || []).filter(t => now - t < 8000);
+  recent.push(now); burst.set(key, recent);
+  const normalized = lower.replace(/\s+/g, " ").trim();
+  const previous = repeats.get(key) || { text: "", count: 0, at: 0 };
+  const repeatCount = normalized && previous.text === normalized && now - previous.at < 20000 ? previous.count + 1 : 1;
+  repeats.set(key, { text: normalized, count: repeatCount, at: now });
+
+  if (cfg.antilink && linkPattern.test(text)) return ["antilink", "posting links"];
+  if (cfg.antigroupstatus && /(chat\.whatsapp\.com\/|wa\.me\/channel\/)/i.test(text)) return ["antigroupstatus", "sharing group or channel invite links"];
+  if (cfg.antifwd && hasForwarded(message)) return ["antifwd", "forwarding messages"];
+  if (cfg.antiaudio && audio) return ["antiaudio", "sending audio or voice messages"];
+  if (cfg.antibot && botLike) return ["antibot", "using a bot-like account name"];
+  if ((cfg.antigroupmention && (/@all\b|@everyone\b/i.test(text) || mentions.length >= 8))) return ["antigroupmention", "mentioning the whole group"];
+  if (cfg.antitag && mentions.length >= 6) return ["antitag", "tagging too many members"];
+  if (cfg.antibadword && bad) return ["antibadword", "using prohibited words"];
+  if (cfg.antispam && repeatCount >= 5) return ["antispam", "sending the same message repeatedly"];
+  if (cfg.flood && recent.length >= 6) return ["flood", "flooding the group"];
+  return null;
+}
+
+for (const [name, description] of Object.entries(PROTECTIONS)) {
+  registerCommand({ name, aliases: name === "antibadword" ? ["antibadwords"] : [], category: "protection", description, groupOnly: true, adminOnly: true }, async c => {
+    const jid = c.message.key.remoteJid;
+    const cfg = groupConfig(jid);
+    const value = String(c.args[0] || "").toLowerCase();
+    if (["one","two","three"].includes(value) && String(c.args[1] || "").toLowerCase() === "kick") {
+      settings.groupPolicies ||= {};
+      settings.groupPolicies[jid] ||= {};
+      settings.groupPolicies[jid][name] = { warnings: { one: 1, two: 2, three: 3 }[value], action: "kick" };
+      cfg[name] = true;
+      saveSettings(settings);
+      return reply(c.sock, c.message, "🛡️ " + name + " is ON. Member will be removed after " + settings.groupPolicies[jid][name].warnings + " warning(s).");
+    }
+    if (!["on","off"].includes(value)) return reply(c.sock, c.message, "Usage: ." + name + " on/off OR ." + name + " one/two/three kick");
+    cfg[name] = value === "on";
+    saveSettings(settings);
+    return reply(c.sock, c.message, "🛡️ " + name + " is now " + value.toUpperCase() + " for this group.");
+  });
+}
+
+registerCommand({ name: "antibadwords", category: "protection", description: "Manage this group's prohibited words", groupOnly: true, adminOnly: true }, async c => {
+  const jid = c.message.key.remoteJid;
+  settings.groupBadWords ||= {};
+  settings.groupBadWords[jid] ||= [];
+  const mode = String(c.args[0] || "list").toLowerCase();
+  const words = c.args.slice(1).join(" ").toLowerCase().split(",").map(x => x.trim()).filter(Boolean);
+  if (mode === "list") return reply(c.sock, c.message, "🤬 BADWORDS\n" + (settings.groupBadWords[jid].length ? settings.groupBadWords[jid].join(", ") : "No group-specific words added."));
+  if (!words.length || !["add","remove","del"].includes(mode)) return reply(c.sock, c.message, "Usage: .antibadwords add word,word OR .antibadwords remove word");
+  if (mode === "add") for (const word of words) if (!settings.groupBadWords[jid].includes(word)) settings.groupBadWords[jid].push(word);
+  else settings.groupBadWords[jid] = settings.groupBadWords[jid].filter(word => !words.includes(word));
+  saveSettings(settings);
+  return reply(c.sock, c.message, "✅ Group bad-word list updated.");
+});
+
+registerCommand({ name: "resetgroupwarns", category: "protection", description: "Reset a member's or all group warnings", groupOnly: true, adminOnly: true }, async c => {
+  const jid = c.message.key.remoteJid;
+  const target = mentionedJids(c.message)[0] || (c.args[0] ? c.args[0].replace(/\D/g, "") + "@s.whatsapp.net" : "");
+  const warnings = warningStore(jid);
+  if (target) delete warnings[target]; else settings.groupWarnings[jid] = {};
+  saveSettings(settings);
+  return reply(c.sock, c.message, target ? "♻️ Member warnings reset." : "♻️ All group warnings reset.");
+});
+
+export async function handleGroupProtection(sock, message) {
+  const jid = message?.key?.remoteJid;
+  const sender = message?.key?.participant;
+  if (!jid?.endsWith("@g.us") || !sender || message.key.fromMe || !message.message) return false;
+  const cfg = groupConfig(jid);
+  if (!Object.values(cfg).some(Boolean)) return false;
+  const text = cleanText(message);
+  if (text.startsWith(settings.prefix || process.env.PREFIX || ".")) return false;
+  const meta = await sock.groupMetadata(jid).catch(() => null);
+  if (!meta || isAdmin(meta, sender)) return false;
+  const botAdmin = botIsAdmin(meta, sock);
+  const reason = classify(message, jid, sender, cfg);
+  if (!reason) return false;
+  const [policyKey, description] = reason;
+  const deleted = botAdmin ? await removeMessage(sock, jid, message.key) : false;
+  const warnings = warningStore(jid);
+  warnings[sender] = (warnings[sender] || 0) + 1;
+  const count = warnings[sender];
+  const policy = policyFor(jid, policyKey);
+  let kicked = false;
+  if (count >= Math.max(1, Number(policy.warnings) || 3)) {
+    if (botAdmin) kicked = await removeMember(sock, jid, sender);
   }
   saveSettings(settings);
-  await sock.sendMessage(jid,{text:"🛡️ Prince Protection\n@"+normalizeNumber(sender)+": "+reason+"\n"+(removed?"🗑️ Message removed.":"⚠️ I couldn't delete that message. Please make me a group admin.")+"\n⚠️ Warning: "+settings.groupWarnings[jid][sender],mentions:[sender]});
+  const mention = "@" + normalizeNumber(sender);
+  const lines = [
+    "🛡️ Royal Empire Protection",
+    mention + ": Please stop " + description + ".",
+    "🗑️ Message " + (deleted ? "removed." : "could not be removed; make Black Beast a group admin.") ,
+    "⚠️ Warning: " + count + "/" + (Math.max(1, Number(policy.warnings) || 3))
+  ];
+  if (count >= Math.max(1, Number(policy.warnings) || 3)) lines.push(kicked ? "⛔ You have been removed from the group after repeated violations." : "⛔ Removal failed. Black Beast must be a group admin.");
+  await sock.sendMessage(jid, { text: lines.join("\n"), mentions: [sender] });
   return true;
 }
 
-export async function handleGroupAdminEvent(sock,update) {
-  const jid=update?.id, action=update?.action;
-  if(!jid) return;
-  if(action==="add") {
-    const banned=settings.groupBans?.[jid]||[];
-    const kicked=(update.participants||[]).filter(id=>banned.includes(id));
-    if(kicked.length) {
+export async function handleGroupAdminEvent(sock, update) {
+  const jid = update?.id, action = update?.action;
+  if (!jid) return;
+  if (action === "add") {
+    const banned = settings.groupBans?.[jid] || [];
+    const kicked = (update.participants || []).filter(id => banned.includes(id));
+    if (kicked.length) {
       try {
-        await sock.groupParticipantsUpdate(jid,kicked,"remove");
-        await sock.sendMessage(jid,{text:"🚫 Banned participant(s) were removed when they rejoined: "+kicked.map(normalizeNumber).join(", ")});
-      } catch(error) { console.log("Could not enforce group ban:",error?.message||error); }
+        await sock.groupParticipantsUpdate(jid, kicked, "remove");
+        await sock.sendMessage(jid, { text: "🚫 Banned participant(s) were removed when they rejoined: " + kicked.map(normalizeNumber).join(", ") });
+      } catch (error) { console.log("Could not enforce group ban:", error?.message || error); }
     }
     return;
   }
-  if(!["promote","demote"].includes(action)) return;
-  const key=action==="promote"?"antipromote":"antidemote";
-  if(!settings.groupProtection?.[jid]?.[key]) return;
-  const meta=await sock.groupMetadata(jid).catch(()=>null);
-  const names=(update.participants||[]).map(x=>"@"+normalizeNumber(x)).join(" ");
-  await sock.sendMessage(jid,{text:"🛡️ "+(action==="promote"?"Promotion":"Demotion")+" event detected: "+names,mentions:update.participants||[]});
+  if (!["promote","demote"].includes(action)) return;
+  const key = action === "promote" ? "antipromote" : "antidemote";
+  if (!settings.groupProtection?.[jid]?.[key]) return;
+  const names = (update.participants || []).map(x => "@" + normalizeNumber(x)).join(" ");
+  await sock.sendMessage(jid, { text: "🛡️ Royal Empire Protection\n" + (action === "promote" ? "Promotion" : "Demotion") + " event detected: " + names, mentions: update.participants || [] });
 }
 
-
 export async function runGroupSchedules(sock) {
-  const schedules=settings.groupSchedules||{};
-  const now=new Date();
-  const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Lagos",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now);
-  const hm=parts.find(p=>p.type==="hour")?.value+":"+parts.find(p=>p.type==="minute")?.value;
-  const day=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(now);
+  const schedules = settings.groupSchedules || {};
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
+  const hm = parts.find(p => p.type === "hour")?.value + ":" + parts.find(p => p.type === "minute")?.value;
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
   settings.groupScheduleRuns ||= {};
-  for(const [jid,plan] of Object.entries(schedules)) {
-    for(const [kind,action] of [["open","not_announcement"],["close","announcement"]]) {
-      if(plan?.[kind]!==hm || settings.groupScheduleRuns[jid+"|"+kind]===day) continue;
+  for (const [jid, plan] of Object.entries(schedules)) {
+    for (const [kind, action] of [["open", "not_announcement"], ["close", "announcement"]]) {
+      if (plan?.[kind] !== hm || settings.groupScheduleRuns[jid + "|" + kind] === day) continue;
       try {
-        await sock.groupSettingUpdate(jid,action);
-        settings.groupScheduleRuns[jid+"|"+kind]=day;
-        await sock.sendMessage(jid,{text:"⏰ Prince scheduled action: group "+kind+"ed at "+hm+" (Africa/Lagos)."});
-      } catch(error) {
-        console.log("Group schedule failed:",jid,kind,error?.message||error);
-      }
+        await sock.groupSettingUpdate(jid, action);
+        settings.groupScheduleRuns[jid + "|" + kind] = day;
+        await sock.sendMessage(jid, { text: "⏰ Royal Empire scheduled action: group " + kind + "ed at " + hm + " (Africa/Lagos)." });
+      } catch (error) { console.log("Group schedule failed:", jid, kind, error?.message || error); }
     }
   }
   saveSettings(settings);
 }
 
 export async function handleDeletedMessage(sock, update) {
-  const jid=update?.key?.remoteJid;
-  if(!jid?.endsWith("@g.us") || !settings.groupProtection?.[jid]?.antidelete) return;
-  const protocol=update?.update?.message?.protocolMessage;
-  if(!protocol || protocol.type!==0) return;
-  const author=protocol.key?.participant || update.key.participant || "unknown";
-  await sock.sendMessage(jid,{text:"🗑️ A message was deleted by @"+normalizeNumber(author)+". Prince detected the deletion; the original content may not be recoverable.",mentions:[author]});
+  const jid = update?.key?.remoteJid;
+  if (!jid?.endsWith("@g.us") || !settings.groupProtection?.[jid]?.antidelete) return;
+  const protocol = update?.update?.message?.protocolMessage;
+  if (!protocol || protocol.type !== 0) return;
+  const author = protocol.key?.participant || update.key.participant || "unknown";
+  await sock.sendMessage(jid, { text: "🗑️ Royal Empire detected a deleted message by @" + normalizeNumber(author) + ". The original content may not be recoverable.", mentions: [author] });
 }
