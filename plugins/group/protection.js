@@ -100,7 +100,7 @@ function classify(message, jid, sender, cfg) {
 }
 
 for (const [name, description] of Object.entries(PROTECTIONS)) {
-  registerCommand({ name, aliases: name === "antibadword" ? ["antibadwords"] : [], category: "protection", description, groupOnly: true, adminOnly: true }, async c => {
+  registerCommand({ name, aliases: [], category: "protection", description, groupOnly: true, adminOnly: true }, async c => {
     const jid = c.message.key.remoteJid;
     const cfg = groupConfig(jid);
     const value = String(c.args[0] || "").toLowerCase();
@@ -127,8 +127,11 @@ registerCommand({ name: "antibadwords", category: "protection", description: "Ma
   const words = c.args.slice(1).join(" ").toLowerCase().split(",").map(x => x.trim()).filter(Boolean);
   if (mode === "list") return reply(c.sock, c.message, "🤬 BADWORDS\n" + (settings.groupBadWords[jid].length ? settings.groupBadWords[jid].join(", ") : "No group-specific words added."));
   if (!words.length || !["add","remove","del"].includes(mode)) return reply(c.sock, c.message, "Usage: .antibadwords add word,word OR .antibadwords remove word");
-  if (mode === "add") for (const word of words) if (!settings.groupBadWords[jid].includes(word)) settings.groupBadWords[jid].push(word);
-  else settings.groupBadWords[jid] = settings.groupBadWords[jid].filter(word => !words.includes(word));
+  if (mode === "add") {
+    for (const word of words) if (!settings.groupBadWords[jid].includes(word)) settings.groupBadWords[jid].push(word);
+  } else {
+    settings.groupBadWords[jid] = settings.groupBadWords[jid].filter(word => !words.includes(word));
+  }
   saveSettings(settings);
   return reply(c.sock, c.message, "✅ Group bad-word list updated.");
 });
