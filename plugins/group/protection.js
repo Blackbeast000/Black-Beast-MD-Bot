@@ -29,14 +29,35 @@ function groupConfig(jid) {
   settings.groupProtection ||= {};
   if (!settings.groupProtection[jid]) {
     settings.groupProtection[jid] = {
-      antilink: false, antifwd: false, antibot: false, antigroupmention: false,
-      antispam: false, antitag: false, antibadword: false, antipromote: false,
-      antidemote: false, flood: false, antidelete: false, antigroupstatus: false, antiaudio: false, onlyadminpost: false, groupStatusOnlyAdmins: false
+      antilink: true, antifwd: false, antibot: false, antigroupmention: true,
+      antispam: true, antitag: false, antibadword: true, antipromote: false,
+      antidemote: false, flood: false, antidelete: false, antigroupstatus: true,
+      antiaudio: false, onlyadminpost: true, groupStatusOnlyAdmins: true
     };
+    settings.groupPolicies ||= {};
+    settings.groupPolicies[jid] ||= {};
+    settings.groupPolicies[jid].groupStatus = { warnings: 1, action: "kick" };
     saveSettings(settings);
   }
   return settings.groupProtection[jid];
 }
+if (settings.protectionDefaultsVersion !== 1) {
+  settings.groupProtection ||= {};
+  for (const [jid, cfg] of Object.entries(settings.groupProtection)) {
+    Object.assign(cfg, {
+      antilink: true, antibadword: true, antispam: true, antigroupmention: true,
+      antigroupstatus: true, onlyadminpost: true, groupStatusOnlyAdmins: true,
+      antifwd: false, antibot: false, antitag: false, antipromote: false,
+      antidemote: false, flood: false, antidelete: false, antiaudio: false
+    });
+    settings.groupPolicies ||= {};
+    settings.groupPolicies[jid] ||= {};
+    settings.groupPolicies[jid].groupStatus = { warnings: 1, action: "kick" };
+  }
+  settings.protectionDefaultsVersion = 1;
+  saveSettings(settings);
+}
+
 function policyFor(jid, key) {
   return settings.groupPolicies?.[jid]?.[key] || { warnings: 3, action: "kick" };
 }
@@ -147,7 +168,7 @@ async function toggleGroupStatusProtection(c) {
   cfg.groupStatusOnlyAdmins = value === "on";
   settings.groupPolicies ||= {};
   settings.groupPolicies[jid] ||= {};
-  settings.groupPolicies[jid].groupStatus ||= { warnings: 2, action: "kick" };
+  settings.groupPolicies[jid].groupStatus ||= { warnings: 1, action: "kick" };
   saveSettings(settings);
   return reply(c.sock, c.message, "Group Status protection is now " + value.toUpperCase() + ". Non-admin Group Status posts will be revoked immediately; the second offence triggers a kick.");
 }
@@ -241,7 +262,7 @@ export async function handleGroupStatusProtection(sock, message) {
   const warnings = warningStore(groupJid);
   warnings[sender] = (Number(warnings[sender]) || 0) + 1;
   const count = warnings[sender];
-  const policy = settings.groupPolicies?.[groupJid]?.groupStatus || { warnings: 2, action: "kick" };
+  const policy = settings.groupPolicies?.[groupJid]?.groupStatus || { warnings: 1, action: "kick" };
   const limit = Math.max(1, Math.min(3, Number(policy.warnings) || 2));
   let kicked = false;
   if (count >= limit && botAdmin) kicked = await removeMember(sock, groupJid, sender);
