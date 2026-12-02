@@ -4,14 +4,14 @@ import { config } from "../config.js";
 
 const FULL_MENU = String.raw`𓉳
 𝐓𝐇𝐄 𝐑𝐎𝐘𝐀𝐋 𝐄𝐌𝐏𝐈𝐑𝐄
-𝐏𝐑𝐈𝐍𝐂𝐄 🥀
+{{BOTNAME}} 🥀
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 ╭━━━〔 ♛ 𝐁𝐎𝐓 𝐈𝐍𝐅𝐎𝐑𝐌𝐀𝐓𝐈𝐎𝐍 ☠️〕━━━╮
 ┃
 ┃ ♛ 𝐕𝐄𝐑𝐒𝐈𝐎𝐍   »  {{VERSION}}
 ┃ ♛ 𝐎𝐖𝐍𝐄𝐑     »  {{OWNER}} 🌟
-┃ ♛ 𝐔𝐒𝐄𝐑      »  𝐏𝐫𝐢𝐧𝐜𝐞 𝐄𝐝𝐢𝐭
+┃ ♛ 𝐔𝐒𝐄𝐑      »  {{BOTNAME}} 𝐄𝐝𝐢𝐭
 ┃ ♛ 𝐁𝐎𝐓       »  {{BOT}}
 ┃ ♛ 𝐑𝐔𝐍𝐓𝐈𝐌𝐄   »  {{RUNTIME}}
 ┃ ♛ 𝐌𝐎𝐃𝐄      »  {{MODE}}
@@ -20,7 +20,7 @@ const FULL_MENU = String.raw`𓉳
 ┃ ♛ 𝐇𝐎𝐒𝐓      »  {{HOST}}
 ┃ ♛ 𝐏𝐋𝐀𝐓𝐅𝐎𝐑𝐌  »  {{PLATFORM}}
 ┃
-┃ ♛ ᴘʀᴏᴅᴜᴄᴛ ᴏꜰ 𓉳 𝐏𝐫𝐢𝐧𝐜𝐞 🥀
+┃ ♛ ᴘʀᴏᴅᴜᴄᴛ ᴏꜰ 𓉳 {{BOTNAME}} 🥀
 
 ╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯
 
@@ -674,7 +674,7 @@ const FULL_MENU = String.raw`𓉳
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 ♛ 𝐏𝐎𝐖𝐄𝐑𝐄𝐃 𝐁𝐘
-𝐏𝐑𝐈𝐍𝐂𝐄 𝐄𝐃𝐈𝐓 🥀
+{{BOTNAME}} 𝐄𝐃𝐈𝐓 🥀
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 ▶ ᴛʏᴘᴇ {{PREFIX}}menu2 ғᴏʀ ᴀ sʜᴏʀᴛᴇʀ ᴍᴇɴᴜ
@@ -694,6 +694,7 @@ function menuText(message, sock) {
   const host = process.env.PTERODACTYL ? "Pterodactyl" : process.env.RAILWAY_ENVIRONMENT ? "Railway" : "Node.js";
   const values = {
     VERSION: config.VERSION || "3.0.0",
+    BOTNAME: settings.botName || config.BOT_NAME || "Black Beast",
     OWNER: config.OWNER_NUMBER || "Not set",
     BOT: botNumber,
     RUNTIME: runtime(),
@@ -703,7 +704,7 @@ function menuText(message, sock) {
     HOST: host,
     PLATFORM: process.platform === "linux" ? "Linux" : process.platform
   };
-  return FULL_MENU.replace(/\{\{(VERSION|OWNER|BOT|RUNTIME|MODE|PREFIX|STATUS|HOST|PLATFORM)\}\}/g, (_, key) => String(values[key]));
+  return FULL_MENU.replace(/\{\{(VERSION|OWNER|BOT|BOTNAME|RUNTIME|MODE|PREFIX|STATUS|HOST|PLATFORM)\}\}/g, (_, key) => String(values[key]));
 }
 
 async function sendMenu(sock, message, caption) {
@@ -723,7 +724,7 @@ registerCommand({
   name: "menu",
   aliases: ["help", "commands"],
   category: "general",
-  description: "Show the complete Prince command archive"
+  description: "Show the complete {{BOTNAME}} command archive"
 }, async ({ sock, message }) => {
   await sendMenu(sock, message, menuText(message, sock));
 });
@@ -731,10 +732,10 @@ registerCommand({
 registerCommand({
   name: "menu2",
   category: "general",
-  description: "Show a shorter Prince menu"
+  description: "Show a shorter {{BOTNAME}} menu"
 }, async ({ sock, message }) => {
   const prefix = settings.prefix || config.PREFIX || ".";
-  const shortMenu = `𓉳 𝐏𝐑𝐈𝐍𝐂𝐄 🥀 — 𝐐𝐔𝐈𝐂𝐊 𝐌𝐄𝐍𝐔
+  const shortMenu = `𓉳 {{BOTNAME}} 🥀 — 𝐐𝐔𝐈𝐂𝐊 𝐌𝐄𝐍𝐔
 
 ♛ 𝐁𝐎𝐓
 ┃ \${prefix}menu
@@ -772,8 +773,8 @@ registerCommand({
 ┃ \${prefix}imagine
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
-𝐏𝐎𝐖𝐄𝐑𝐄𝐃 𝐁𝐘 𝐏𝐑𝐈𝐍𝐂𝐄 𝐄𝐃𝐈𝐓 🥀`;
-  await sendMenu(sock, message, shortMenu);
+𝐏𝐎𝐖𝐄𝐑𝐄𝐃 𝐁𝐘 {{BOTNAME}} 𝐄𝐃𝐈𝐓 🥀`;
+  await sendMenu(sock, message, shortMenu.replace(/\{\{BOTNAME\}\}/g, settings.botName || config.BOT_NAME || "Black Beast"));
 });
 
 registerCommand({
@@ -784,7 +785,7 @@ registerCommand({
 }, async ({ sock, message, args = [], isOwner }) => {
   const jid = message.key.remoteJid;
   if (!isOwner) {
-    await sock.sendMessage(jid, { text: "⛔ This command is reserved for the Prince owner." }, { quoted: message });
+    await sock.sendMessage(jid, { text: "⛔ This command is reserved for the {{BOTNAME}} owner." }, { quoted: message });
     return;
   }
 
@@ -803,7 +804,7 @@ registerCommand({
     // ImgBB share pages are not image files. Resolve their og:image URL.
     if (parsed.hostname === "ibb.co" || parsed.hostname.endsWith(".ibb.co")) {
       const page = await fetch(parsed.href, {
-        headers: { "user-agent": "Mozilla/5.0 PrinceBot/3.0" },
+        headers: { "user-agent": "Mozilla/5.0 {{BOTNAME}}Bot/3.0" },
         signal: AbortSignal.timeout(15000)
       });
       if (!page.ok) throw new Error("ImgBB page could not be opened (HTTP " + page.status + ").");
@@ -818,7 +819,7 @@ registerCommand({
 
     const check = await fetch(imageUrl, {
       method: "GET",
-      headers: { range: "bytes=0-0", "user-agent": "Mozilla/5.0 PrinceBot/3.0" },
+      headers: { range: "bytes=0-0", "user-agent": "Mozilla/5.0 {{BOTNAME}}Bot/3.0" },
       signal: AbortSignal.timeout(15000)
     });
     const type = check.headers.get("content-type") || "";
@@ -835,6 +836,6 @@ registerCommand({
   settings.menuImage = imageUrl;
   saveSettings(settings);
   await sock.sendMessage(jid, {
-    text: "✅ Prince menu image saved successfully.\n\n🖼️ ImgBB link resolved and checked.\nSend .menu to preview it."
+    text: "✅ {{BOTNAME}} menu image saved successfully.\n\n🖼️ ImgBB link resolved and checked.\nSend .menu to preview it."
   }, { quoted: message });
 });
