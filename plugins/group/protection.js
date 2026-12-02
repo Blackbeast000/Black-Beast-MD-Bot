@@ -316,7 +316,7 @@ export async function handleGroupAdminEvent(sock, update) {
   await sock.sendMessage(jid, { text: "🛡️ Royal Empire Protection\n" + (action === "promote" ? "Promotion" : "Demotion") + " event detected: " + names, mentions: update.participants || [] });
 }
 
-export async function runGroupSchedules(sock) {
+export async function runGroupSchedules(sock, isGroupAllowed = async () => true) {
   const schedules = settings.groupSchedules || {};
   const now = new Date();
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
@@ -324,6 +324,7 @@ export async function runGroupSchedules(sock) {
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
   settings.groupScheduleRuns ||= {};
   for (const [jid, plan] of Object.entries(schedules)) {
+    if (!(await isGroupAllowed(jid))) continue;
     for (const [kind, action] of [["open", "not_announcement"], ["close", "announcement"]]) {
       if (plan?.[kind] !== hm || settings.groupScheduleRuns[jid + "|" + kind] === day) continue;
       try {
