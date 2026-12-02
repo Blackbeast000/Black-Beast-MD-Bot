@@ -293,7 +293,7 @@ async function getGroupPermissions(
       metadata;
 
 
-    const groupOwnerNumber = "2348039598208";
+    const groupOwnerNumber = normalizeNumber(settings.ownerNumber || config.OWNER_NUMBER);
     const normalizeIds = value =>
       [value?.id,value?.jid,value?.phoneNumber,value?.lid]
         .filter(Boolean)
@@ -344,6 +344,23 @@ async function getGroupPermissions(
 
 
   return result;
+}
+
+// In PRIVATE mode, the configured bot owner must be an actual group admin.
+async function isOwnerAdminInGroup(sock, jid) {
+  if (!jid?.endsWith("@g.us")) return false;
+  const ownerNumber = normalizeNumber(settings.ownerNumber || config.OWNER_NUMBER);
+  if (!ownerNumber) return false;
+  const metadata = await sock.groupMetadata(jid).catch(() => null);
+  if (!metadata) return false;
+  return (metadata.participants || []).some(participant => {
+    const admin = participant.admin === "admin" ||
+      participant.admin === "superadmin" || Boolean(participant.admin);
+    if (!admin) return false;
+    const ids = [participant.id, participant.jid, participant.phoneNumber, participant.lid]
+      .filter(Boolean).map(normalizeNumber).filter(Boolean);
+    return ids.includes(ownerNumber);
+  });
 }
 
 
@@ -436,15 +453,12 @@ async function handleCommand(
 
 
   /*
-    PRIVATE MODE
+    PRIVATE MODE: only the owner can issue commands, and in groups
+    the owner must be an actual group admin.
   */
-
-  if (
-    settings.mode === "private" &&
-    !owner
-  ) {
-
-    return;
+  if (settings.mode === "private") {
+    if (!owner) return;
+    if (isGroup(jid) && !(await isOwnerAdminInGroup(sock, jid))) return;
   }
 
 
@@ -790,6 +804,7 @@ async function startBlackBeast() {
 
   sock.ev.on("group-participants.update", async update => {
     try {
+      if (settings.mode === "private" && !(await isOwnerAdminInGroup(sock, update.id))) return;
       await handleGroupAdminEvent(sock, update).catch(error => console.log("Group protection event error:", error?.message || error));
       const template = update.action === "add"
         ? settings.welcomeText
@@ -819,8 +834,11 @@ async function startBlackBeast() {
 
   sock.ev.on("messages.update", async updates => {
     for (const update of updates || []) {
-      try { await handleDeletedMessage(sock, update); }
-      catch (error) { console.log("Delete protection error:", error?.message || error); }
+      try {
+        const jid = update?.key?.remoteJid;
+        if (settings.mode === "private" && jid?.endsWith("@g.us") && !(await isOwnerAdminInGroup(sock, jid))) continue;
+        await handleDeletedMessage(sock, update);
+      } catch (error) { console.log("Delete protection error:", error?.message || error); }
     }
   });
 
@@ -853,6 +871,12 @@ async function startBlackBeast() {
       ) {
 
         try {
+
+          const incomingJid = message.key?.remoteJid || "";
+          if (settings.mode === "private" && incomingJid.endsWith("@g.us") &&
+              !(await isOwnerAdminInGroup(sock, incomingJid))) {
+            continue;
+          }
 
           try {
             const remoteJid = message.key?.remoteJid || "";
