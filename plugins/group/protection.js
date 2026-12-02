@@ -30,7 +30,7 @@ function groupConfig(jid) {
     settings.groupProtection[jid] = {
       antilink: true, antifwd: true, antibot: true, antigroupmention: true,
       antispam: true, antitag: true, antibadword: true, antipromote: true,
-      antidemote: true, flood: true, antidelete: true, antigroupstatus: false, antiaudio: true, onlyadminpost: false
+      antidemote: true, flood: true, antidelete: true, antigroupstatus: false, antiaudio: true, onlyadminpost: false, groupStatusOnlyAdmins: false
     };
     saveSettings(settings);
   }
@@ -96,7 +96,6 @@ function classify(message, jid, sender, cfg) {
   repeats.set(key, { text: normalized, count: repeatCount, at: now });
 
   if (cfg.antilink && linkPattern.test(text)) return ["antilink", "posting links"];
-  if (cfg.antigroupstatus && /(chat\.whatsapp\.com\/|wa\.me\/channel\/)/i.test(text)) return ["antigroupstatus", "sharing group or channel invite links"];
   if (cfg.antifwd && hasForwarded(message)) return ["antifwd", "forwarding messages"];
   if (cfg.antiaudio && audio) return ["antiaudio", "sending audio or voice messages"];
   if (cfg.antibot && botLike) return ["antibot", "using a bot-like account name"];
@@ -137,13 +136,14 @@ async function toggleGroupStatusProtection(c) {
     settings.groupPolicies ||= {};
     settings.groupPolicies[jid] ||= {};
     settings.groupPolicies[jid].groupStatus = { warnings: { one: 1, two: 2, three: 3 }[value], action: "kick" };
-    cfg.antigroupstatus = cfg.onlyadminpost = true;
+    cfg.antigroupstatus = cfg.onlyadminpost = cfg.groupStatusOnlyAdmins = true;
     saveSettings(settings);
     return reply(c.sock, c.message, "Group Status protection is ON. Every non-admin post will be revoked immediately; the member will be kicked after " + settings.groupPolicies[jid].groupStatus.warnings + " offence(s).");
   }
   if (!["on", "off"].includes(value)) return reply(c.sock, c.message, "Usage: ." + c.command.name + " on/off OR ." + c.command.name + " one/two/three kick");
   cfg.antigroupstatus = value === "on";
   cfg.onlyadminpost = value === "on";
+  cfg.groupStatusOnlyAdmins = value === "on";
   settings.groupPolicies ||= {};
   settings.groupPolicies[jid] ||= {};
   settings.groupPolicies[jid].groupStatus ||= { warnings: 2, action: "kick" };
@@ -217,7 +217,7 @@ export async function handleGroupStatusProtection(sock, message) {
   const payload = groupStatusPayload(message);
   if (!groupJid?.endsWith("@g.us") || !payload || message.key?.fromMe) return false;
   const cfg = groupConfig(groupJid);
-  if (!cfg.antigroupstatus && !cfg.onlyadminpost) return false;
+  if (!cfg.groupStatusOnlyAdmins) return false;
   const sender = message.key?.participant || message.participant || payload?.extendedTextMessage?.contextInfo?.participant;
   if (!sender) return false;
   const metadata = await sock.groupMetadata(groupJid).catch(() => null);
