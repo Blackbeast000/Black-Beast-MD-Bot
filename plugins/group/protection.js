@@ -24,7 +24,14 @@ const repeats = new Map();
 
 function groupConfig(jid) {
   settings.groupProtection ||= {};
-  settings.groupProtection[jid] ||= {};
+  if (!settings.groupProtection[jid]) {
+    settings.groupProtection[jid] = {
+      antilink: true, antifwd: true, antibot: true, antigroupmention: true,
+      antispam: true, antitag: true, antibadword: true, antipromote: true,
+      antidemote: true, flood: true, antidelete: true, antigroupstatus: true, antiaudio: true
+    };
+    saveSettings(settings);
+  }
   return settings.groupProtection[jid];
 }
 function policyFor(jid, key) {
@@ -75,7 +82,7 @@ function classify(message, jid, sender, cfg) {
   const raw = unwrapMessage(message.message || {});
   const audio = Boolean(raw.audioMessage || raw.ptvMessage?.audioMessage);
   const botLike = /@bot|\[bot\]/i.test(String(message.pushName || ""));
-  const badWords = (settings.groupBadWords?.[jid] || settings.badWords || []).map(x => String(x).toLowerCase()).filter(Boolean);
+  const badWords = (settings.groupBadWords?.[jid]?.length ? settings.groupBadWords[jid] : (settings.badWords || ["fuck","fucking","shit","bitch","bastard","asshole","motherfucker","dick","pussy","cunt","idiot","stupid"])).map(x => String(x).toLowerCase()).filter(Boolean);
   const bad = badWords.some(word => lower.includes(word));
   const key = jid + "|" + sender;
   const now = Date.now();
