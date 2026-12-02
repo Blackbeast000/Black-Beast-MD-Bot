@@ -236,13 +236,13 @@ export async function handleGroupStatusProtection(sock, message) {
   if (!sender) return false;
   const metadata = await sock.groupMetadata(groupJid).catch(() => null);
   if (!metadata || isAdmin(metadata, sender)) return false;
-  const revoked = await revokeGroupStatus(sock, groupJid, message);
+  const botAdmin = botIsAdmin(metadata, sock);
+  const revoked = botAdmin ? await revokeGroupStatus(sock, groupJid, message) : false;
   const warnings = warningStore(groupJid);
   warnings[sender] = (Number(warnings[sender]) || 0) + 1;
   const count = warnings[sender];
   const policy = settings.groupPolicies?.[groupJid]?.groupStatus || { warnings: 2, action: "kick" };
   const limit = Math.max(1, Math.min(3, Number(policy.warnings) || 2));
-  const botAdmin = botIsAdmin(metadata, sock);
   let kicked = false;
   if (count >= limit && botAdmin) kicked = await removeMember(sock, groupJid, sender);
   saveSettings(settings);
