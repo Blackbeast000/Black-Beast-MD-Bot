@@ -15,7 +15,8 @@ const PROTECTIONS = {
   flood: "Block rapid message flooding",
   antidelete: "Notify when a message is deleted (when WhatsApp exposes the event)",
   antigroupstatus: "Block group/channel invite links and group-status mentions",
-  antiaudio: "Block audio and voice messages"
+  antiaudio: "Block audio and voice messages",
+  onlyadminpost: "Remove every ordinary message posted by non-admin members"
 };
 
 const linkPattern = /(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/|t\.me\/|telegram\.me\/|bit\.ly\/|tinyurl\.com\/|\b[a-z0-9][a-z0-9-]*\.(com|net|org|io|co|me|info|biz|xyz|app|dev|ng|uk|site|online|store|link|live|tech|ai|gg|tv|edu|gov)\b)/i;
@@ -28,7 +29,7 @@ function groupConfig(jid) {
     settings.groupProtection[jid] = {
       antilink: true, antifwd: true, antibot: true, antigroupmention: true,
       antispam: true, antitag: true, antibadword: true, antipromote: true,
-      antidemote: true, flood: true, antidelete: true, antigroupstatus: true, antiaudio: true
+      antidemote: true, flood: true, antidelete: true, antigroupstatus: true, antiaudio: true, onlyadminpost: false
     };
     saveSettings(settings);
   }
@@ -93,6 +94,7 @@ function classify(message, jid, sender, cfg) {
   const repeatCount = normalized && previous.text === normalized && now - previous.at < 20000 ? previous.count + 1 : 1;
   repeats.set(key, { text: normalized, count: repeatCount, at: now });
 
+  if (cfg.onlyadminpost) return ["onlyadminpost", "posting in a group where only admins may send messages"];
   if (cfg.antilink && linkPattern.test(text)) return ["antilink", "posting links"];
   if (cfg.antigroupstatus && /(chat\.whatsapp\.com\/|wa\.me\/channel\/)/i.test(text)) return ["antigroupstatus", "sharing group or channel invite links"];
   if (cfg.antifwd && hasForwarded(message)) return ["antifwd", "forwarding messages"];
