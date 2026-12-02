@@ -729,7 +729,10 @@ async function startBlackBeast() {
   scheduledSocket = sock;
   if (!groupScheduleTimer) {
     groupScheduleTimer = setInterval(() => {
-      if (scheduledSocket) runGroupSchedules(scheduledSocket).catch(error => console.log("Group schedule error:", error?.message || error));
+      if (scheduledSocket) runGroupSchedules(
+        scheduledSocket,
+        jid => settings.mode !== "private" || isOwnerAdminInGroup(scheduledSocket, jid)
+      ).catch(error => console.log("Group schedule error:", error?.message || error));
     }, 30000);
   }
 
