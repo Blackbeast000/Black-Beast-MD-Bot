@@ -161,7 +161,7 @@ export async function handleGroupProtection(sock, message) {
   const cfg = groupConfig(jid);
   if (!Object.values(cfg).some(Boolean)) return false;
   const text = cleanText(message);
-  if (text.startsWith(settings.prefix || process.env.PREFIX || ".")) return false;
+  if (!cfg.onlyadminpost && text.startsWith(settings.prefix || process.env.PREFIX || ".")) return false;
   const meta = await sock.groupMetadata(jid).catch(() => null);
   if (!meta || isAdmin(meta, sender)) return false;
   const botAdmin = botIsAdmin(meta, sock);
