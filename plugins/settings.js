@@ -35,19 +35,7 @@ async function changeMode(mode, sock, message) {
   if (!["private", "public"].includes(mode)) {
     throw new Error("Usage: .mode private OR .mode public");
   }
-  if (mode === "private") {
-    // Old group defaults enabled protections automatically. Clear them
-    // when entering private mode so the owner opts in per group.
-    const protectionKeys = [
-      "antilink", "antifwd", "antibot", "antigroupmention", "antispam",
-      "antitag", "antibadword", "antipromote", "antidemote", "flood",
-      "antidelete", "antigroupstatus", "antiaudio", "onlyadminpost",
-      "groupStatusOnlyAdmins"
-    ];
-    for (const cfg of Object.values(settings.groupProtection || {})) {
-      for (const key of protectionKeys) cfg[key] = false;
-    }
-  }
+  // Mode changes must never alter group protection settings.
   save("mode", mode);
   if (mode === "private") {
     return send(sock, message,
