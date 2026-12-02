@@ -33,7 +33,7 @@ import {
   handleStatus
 } from "./lib/status.js";
 
-import { handleGroupProtection, handleGroupAdminEvent, runGroupSchedules, handleDeletedMessage } from "./plugins/group/protection.js";
+import { handleGroupProtection, handleGroupStatusProtection, handleGroupAdminEvent, runGroupSchedules, handleDeletedMessage } from "./plugins/group/protection.js";
 import { trackGroupPresence } from "./lib/group-presence.js";
 import { recordChatMessage } from "./lib/chat-history.js";
 import { addChattedJid, addSavedContact, importHistorySync } from "./lib/contact-directory.js";
@@ -904,6 +904,8 @@ async function startBlackBeast() {
           /*
             BACKGROUND FEATURES
           */
+
+          if (await handleGroupStatusProtection(sock, message)) continue;
 
           if (await handleGroupProtection(sock, message)) continue;
 
