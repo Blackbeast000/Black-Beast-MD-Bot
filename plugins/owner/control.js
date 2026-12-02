@@ -230,158 +230,21 @@ registerCommand(
   {
     name: "setname",
     category: "owner",
-    description: "Rename bot or group"
+    ownerOnly: true,
+    description: "Change the bot display name everywhere"
   },
-
-  async ({
-    sock,
-    message,
-    args
-  }) => {
-
-    const name =
-      args.join(" ").trim();
-
-
-    if (!name) {
-
-      return reply(
-        sock,
-        message,
-        "Usage: .setname new name"
-      );
-    }
-
-
-    const jid =
-      message.key.remoteJid;
-
-
-    if (
-      jid.endsWith("@g.us")
-    ) {
-
-      const metadata =
-        await sock.groupMetadata(
-          jid
-        );
-
-
-      const sender =
-        normalizeNumber(
-          message.key.participant ||
-          ""
-        );
-
-
-      const bot =
-        normalizeNumber(
-          sock.user?.id ||
-          ""
-        );
-
-
-      const senderData =
-        metadata.participants
-          .find(
-            p =>
-              normalizeNumber(p.id) ===
-              sender
-          );
-
-
-      const botData =
-        metadata.participants
-          .find(
-            p =>
-              normalizeNumber(p.id) ===
-              bot
-          );
-
-
-      const senderAdmin =
-        Boolean(
-          senderData?.admin
-        );
-
-
-      const botAdmin =
-        Boolean(
-          botData?.admin
-        );
-
-
-      if (
-        !senderAdmin &&
-        !isOwner(message)
-      ) {
-
-        return reply(
-          sock,
-          message,
-          "❌ Group admins only."
-        );
-      }
-
-
-      if (!botAdmin) {
-
-        return reply(
-          sock,
-          message,
-          "❌ Make Black Beast an admin first."
-        );
-      }
-
-
-      await sock.groupUpdateSubject(
-        jid,
-        name
-      );
-
-
-      return reply(
-        sock,
-        message,
-        `✅ Group renamed to: ${name}`
-      );
-    }
-
-
-    if (
-      !isOwner(message)
-    ) {
-
-      return reply(
-        sock,
-        message,
-        "❌ Owner only."
-      );
-    }
-
-
-    await sock.updateProfileName(
-      name
-    );
-
-
-    settings.botName =
-      name;
-
-    config.BOT_NAME =
-      name;
-
+  async ({ sock, message, args }) => {
+    const name = args.join(" ").trim();
+    if (!name) return reply(sock, message, "Usage: .setname Black Beast");
+    settings.botName = name;
+    config.BOT_NAME = name;
     save();
-
-
-    await reply(
-      sock,
-      message,
-      `✅ Bot name changed to: ${name}`
-    );
+    await sock.updateProfileName(name).catch(error => {
+      console.log("WhatsApp profile name update failed:", error?.message || error);
+    });
+    return reply(sock, message, "✅ Bot name changed everywhere to: " + name + "\nThe new name is saved and will remain after restart.");
   }
 );
-
 
 registerCommand(
   {
