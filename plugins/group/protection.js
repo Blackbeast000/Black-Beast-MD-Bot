@@ -1,4 +1,5 @@
 import { registerCommand } from "../../lib/command.js";
+import { generateWAMessageFromContent, proto } from "@whiskeysockets/baileys";
 import { reply, getText, normalizeNumber, unwrapMessage } from "../../lib/message.js";
 import { settings, saveSettings } from "../../lib/database.js";
 
@@ -14,9 +15,9 @@ const PROTECTIONS = {
   antidemote: "Notify about member demotions",
   flood: "Block rapid message flooding",
   antidelete: "Notify when a message is deleted (when WhatsApp exposes the event)",
-  antigroupstatus: "Block group/channel invite links and group-status mentions",
+  antigroupstatus: "Remove non-admin Group Status posts, warn the author, and kick on the second offence",
   antiaudio: "Block audio and voice messages",
-  onlyadminpost: "Remove every ordinary message posted by non-admin members"
+  onlyadminpost: "Allow only admins to publish Group Status posts"
 };
 
 const linkPattern = /(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/|t\.me\/|telegram\.me\/|bit\.ly\/|tinyurl\.com\/|\b[a-z0-9][a-z0-9-]*\.(com|net|org|io|co|me|info|biz|xyz|app|dev|ng|uk|site|online|store|link|live|tech|ai|gg|tv|edu|gov)\b)/i;
@@ -29,7 +30,7 @@ function groupConfig(jid) {
     settings.groupProtection[jid] = {
       antilink: true, antifwd: true, antibot: true, antigroupmention: true,
       antispam: true, antitag: true, antibadword: true, antipromote: true,
-      antidemote: true, flood: true, antidelete: true, antigroupstatus: true, antiaudio: true, onlyadminpost: false
+      antidemote: true, flood: true, antidelete: true, antigroupstatus: false, antiaudio: true, onlyadminpost: false
     };
     saveSettings(settings);
   }
@@ -94,7 +95,6 @@ function classify(message, jid, sender, cfg) {
   const repeatCount = normalized && previous.text === normalized && now - previous.at < 20000 ? previous.count + 1 : 1;
   repeats.set(key, { text: normalized, count: repeatCount, at: now });
 
-  if (cfg.onlyadminpost) return ["onlyadminpost", "posting in a group where only admins may send messages"];
   if (cfg.antilink && linkPattern.test(text)) return ["antilink", "posting links"];
   if (cfg.antigroupstatus && /(chat\.whatsapp\.com\/|wa\.me\/channel\/)/i.test(text)) return ["antigroupstatus", "sharing group or channel invite links"];
   if (cfg.antifwd && hasForwarded(message)) return ["antifwd", "forwarding messages"];
@@ -108,7 +108,7 @@ function classify(message, jid, sender, cfg) {
   return null;
 }
 
-for (const [name, description] of Object.entries(PROTECTIONS)) {
+for (const [name, description] of Object.entries(PROTECTIONS).filter(([name]) => !["antigroupstatus", "onlyadminpost"].includes(name))) {
   registerCommand({ name, aliases: [], category: "protection", description, groupOnly: true, adminOnly: true }, async c => {
     const jid = c.message.key.remoteJid;
     const cfg = groupConfig(jid);
@@ -127,6 +127,31 @@ for (const [name, description] of Object.entries(PROTECTIONS)) {
     return reply(c.sock, c.message, "🛡️ " + name + " is now " + value.toUpperCase() + " for this group.");
   });
 }
+
+// Both commands control the same Group Status-only moderation feature.
+async function toggleGroupStatusProtection(c) {
+  const jid = c.message.key.remoteJid;
+  const cfg = groupConfig(jid);
+  const value = String(c.args[0] || "").toLowerCase();
+  if (["one", "two", "three"].includes(value) && String(c.args[1] || "").toLowerCase() === "kick") {
+    settings.groupPolicies ||= {};
+    settings.groupPolicies[jid] ||= {};
+    settings.groupPolicies[jid].groupStatus = { warnings: { one: 1, two: 2, three: 3 }[value], action: "kick" };
+    cfg.antigroupstatus = cfg.onlyadminpost = true;
+    saveSettings(settings);
+    return reply(c.sock, c.message, "Group Status protection is ON. Every non-admin post will be revoked immediately; the member will be kicked after " + settings.groupPolicies[jid].groupStatus.warnings + " offence(s).");
+  }
+  if (!["on", "off"].includes(value)) return reply(c.sock, c.message, "Usage: ." + c.command.name + " on/off OR ." + c.command.name + " one/two/three kick");
+  cfg.antigroupstatus = value === "on";
+  cfg.onlyadminpost = value === "on";
+  settings.groupPolicies ||= {};
+  settings.groupPolicies[jid] ||= {};
+  settings.groupPolicies[jid].groupStatus ||= { warnings: 2, action: "kick" };
+  saveSettings(settings);
+  return reply(c.sock, c.message, "Group Status protection is now " + value.toUpperCase() + ". Non-admin Group Status posts will be revoked immediately; the second offence triggers a kick.");
+}
+registerCommand({ name: "onlyadminpost", category: "protection", description: PROTECTIONS.onlyadminpost, groupOnly: true, adminOnly: true }, toggleGroupStatusProtection);
+registerCommand({ name: "antigroupstatus", category: "protection", description: PROTECTIONS.antigroupstatus, groupOnly: true, adminOnly: true }, toggleGroupStatusProtection);
 
 registerCommand({ name: "antibadwords", category: "protection", description: "Manage this group's prohibited words", groupOnly: true, adminOnly: true }, async c => {
   const jid = c.message.key.remoteJid;
@@ -154,6 +179,71 @@ registerCommand({ name: "resetgroupwarns", category: "protection", description: 
   return reply(c.sock, c.message, target ? "♻️ Member warnings reset." : "♻️ All group warnings reset.");
 });
 
+
+function groupStatusPayload(message) {
+  const root = message?.message || {};
+  return root.groupStatusMessageV2?.message || root.groupStatusMessageV2 || null;
+}
+
+async function revokeGroupStatus(sock, groupJid, message) {
+  try {
+    const key = message?.key || {};
+    const author = key.participant || message.participant || key.participantAlt;
+    if (!author || !key.id) return false;
+    const authorLid = String(author).endsWith("@lid")
+      ? author
+      : String(key.participantAlt || "").endsWith("@lid") ? key.participantAlt : author;
+    const revoke = {
+      protocolMessage: {
+        key: { remoteJid: groupJid, id: key.id, fromMe: false, participant: authorLid },
+        type: proto.Message.ProtocolMessage.Type.REVOKE
+      }
+    };
+    const generated = generateWAMessageFromContent(groupJid, revoke, { userJid: sock.user?.id });
+    await sock.relayMessage(groupJid, generated.message, {
+      messageId: generated.key.id,
+      additionalAttributes: { edit: "8" },
+      additionalNodes: [{ tag: "meta", attrs: { is_group_status: "true", origin: "group_status" } }]
+    });
+    return true;
+  } catch (error) {
+    console.log("Group Status revoke failed:", error?.message || error);
+    return false;
+  }
+}
+
+export async function handleGroupStatusProtection(sock, message) {
+  const groupJid = message?.key?.remoteJid;
+  const payload = groupStatusPayload(message);
+  if (!groupJid?.endsWith("@g.us") || !payload || message.key?.fromMe) return false;
+  const cfg = groupConfig(groupJid);
+  if (!cfg.antigroupstatus && !cfg.onlyadminpost) return false;
+  const sender = message.key?.participant || message.participant || payload?.extendedTextMessage?.contextInfo?.participant;
+  if (!sender) return false;
+  const metadata = await sock.groupMetadata(groupJid).catch(() => null);
+  if (!metadata || isAdmin(metadata, sender)) return false;
+  const revoked = await revokeGroupStatus(sock, groupJid, message);
+  const warnings = warningStore(groupJid);
+  warnings[sender] = (Number(warnings[sender]) || 0) + 1;
+  const count = warnings[sender];
+  const policy = settings.groupPolicies?.[groupJid]?.groupStatus || { warnings: 2, action: "kick" };
+  const limit = Math.max(1, Math.min(3, Number(policy.warnings) || 2));
+  const botAdmin = botIsAdmin(metadata, sock);
+  let kicked = false;
+  if (count >= limit && botAdmin) kicked = await removeMember(sock, groupJid, sender);
+  saveSettings(settings);
+  const mention = "@" + normalizeNumber(sender);
+  const lines = [
+    "🛡️ Group Status Protection",
+    mention + ": Only group admins are allowed to post Group Status updates.",
+    "🗑️ Group Status post " + (revoked ? "was revoked for everyone." : "could not be revoked. Make Black Beast a group admin and ensure Group Status support is active."),
+    "⚠️ Warning: " + count + "/" + limit
+  ];
+  if (count >= limit) lines.push(kicked ? "⛔ You have been removed from the group for repeated Group Status posting." : "⛔ Kick failed. Black Beast must be a group admin.");
+  await sock.sendMessage(groupJid, { text: lines.join("\n"), mentions: [sender] });
+  return true;
+}
+
 export async function handleGroupProtection(sock, message) {
   const jid = message?.key?.remoteJid;
   const sender = message?.key?.participant;
@@ -161,7 +251,7 @@ export async function handleGroupProtection(sock, message) {
   const cfg = groupConfig(jid);
   if (!Object.values(cfg).some(Boolean)) return false;
   const text = cleanText(message);
-  if (!cfg.onlyadminpost && text.startsWith(settings.prefix || process.env.PREFIX || ".")) return false;
+  if (text.startsWith(settings.prefix || process.env.PREFIX || ".")) return false;
   const meta = await sock.groupMetadata(jid).catch(() => null);
   if (!meta || isAdmin(meta, sender)) return false;
   const botAdmin = botIsAdmin(meta, sock);
