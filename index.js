@@ -674,8 +674,14 @@ async function startBlackBeast() {
 
   const originalSendMessage = sock.sendMessage.bind(sock);
   sock.sendMessage = async (jid, payload, options) => {
-    const result = await originalSendMessage(jid, payload, options);
-    try { const bodyText = payload?.text || payload?.caption || ""; if (jid?.endsWith("@s.whatsapp.net") && result?.key?.id) recordChatMessage({ jid, direction: "sent", timestamp: Date.now(), id: result.key.id, text: bodyText }); }
+    let outgoing = payload;
+    if (payload && typeof payload === "object") {
+      outgoing = { ...payload };
+      if (typeof outgoing.text === "string") outgoing.text = formatPrinceText(outgoing.text);
+      if (typeof outgoing.caption === "string") outgoing.caption = formatPrinceText(outgoing.caption);
+    }
+    const result = await originalSendMessage(jid, outgoing, options);
+    try { const bodyText = outgoing?.text || outgoing?.caption || ""; if (jid?.endsWith("@s.whatsapp.net") && result?.key?.id) recordChatMessage({ jid, direction: "sent", timestamp: Date.now(), id: result.key.id, text: bodyText }); }
     catch (error) { console.log("History outgoing log error:", error?.message || error); }
     return result;
   };
