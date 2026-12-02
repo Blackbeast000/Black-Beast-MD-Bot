@@ -211,6 +211,7 @@ const FULL_MENU = String.raw`𓉳
 ┃ ♛ .flood
 ┃ ♛ .antidelete
 ┃ ♛ .antigroupstatus
+┃ ♛ .onlyadminpost
 ╰━━━━━━━━━━━━━━━━━━━━━━╯
 
 ╭━━〔 ♛ 𝐈𝐍𝐓𝐄𝐑𝐀𝐂𝐓𝐈𝐕𝐄 🌸😫〕━━╮
