@@ -357,7 +357,7 @@ async function isOwnerAdminInGroup(sock, jid) {
     const admin = participant.admin === "admin" ||
       participant.admin === "superadmin" || Boolean(participant.admin);
     if (!admin) return false;
-    const ids = [participant.id, participant.jid, participant.phoneNumber, participant.lid]
+    const ids = [participant.phoneNumber, participant.id, participant.jid]
       .filter(Boolean).map(normalizeNumber).filter(Boolean);
     return ids.includes(ownerNumber);
   });
