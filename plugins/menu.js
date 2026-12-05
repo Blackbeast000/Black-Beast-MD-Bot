@@ -681,6 +681,17 @@ const FULL_MENU = String.raw`𓉳
 ▶ ᴛʏᴘᴇ {{PREFIX}}menu2 ғᴏʀ ᴀ sʜᴏʀᴛᴇʀ ᴍᴇɴᴜ
 𓉳 𝐑𝐔𝐋𝐄 𝐘𝐎𝐔𝐑 𝐖𝐎𝐑𝐋𝐃`;
 
+function styleCommandList(text) {
+  const styled = value => Array.from(String(value)).map(char => {
+    const code = char.codePointAt(0);
+    if (code >= 65 && code <= 90) return String.fromCodePoint(0x1D468 + code - 65);
+    if (code >= 97 && code <= 122) return String.fromCodePoint(0x1D482 + code - 97);
+    if (code >= 48 && code <= 57) return String.fromCodePoint(0x1D7CE + code - 48);
+    return char;
+  }).join("");
+  return text.replace(/(┃\\s*♛\\s*)(\\.[\\w-]+)/g, (_, prefix, command) => prefix + styled(command));
+}
+
 function runtime() {
   const seconds = Math.floor(process.uptime());
   const h = Math.floor(seconds / 3600);
@@ -736,7 +747,7 @@ registerCommand({
   description: "Show a shorter {{BOTNAME}} menu"
 }, async ({ sock, message }) => {
   const prefix = settings.prefix || config.PREFIX || ".";
-  const shortMenu = `𓉳 {{BOTNAME}} 🥀 — 𝐐𝐔𝐈𝐂𝐊 𝐌𝐄𝐍𝐔
+  const shortMenu = `🪼 𝑩𝑳𝑨𝑪𝑲 𝑩𝑬𝑨𝑺𝑻 — 𝑸𝑼𝑰𝑪𝑲 𝑴𝑬𝑵𝑼
 
 ♛ 𝐁𝐎𝐓
 ┃ \${prefix}menu
@@ -774,7 +785,7 @@ registerCommand({
 ┃ \${prefix}imagine
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
-𝐏𝐎𝐖𝐄𝐑𝐄𝐃 𝐁𝐘 {{BOTNAME}} 𝐄𝐃𝐈𝐓 🥀`;
+👑 𝑩𝒐𝒕 𝑶𝒘𝒏𝒆𝒓: {{OWNER}}`;
   await sendMenu(sock, message, shortMenu.replace(/\{\{BOTNAME\}\}/g, settings.botName || config.BOT_NAME || "Black Beast"));
 });
 
