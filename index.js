@@ -447,6 +447,12 @@ async function handleCommand(
     return;
   }
 
+  // React to each recognized command message with a light positive emoji.
+  if (!message.key?.fromMe) {
+    await sock.sendMessage(jid, {
+      react: { text: randomReaction(), key: message.key }
+    }).catch(() => {});
+  }
 
   const owner =
     isOwner(message);
